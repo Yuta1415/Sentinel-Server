@@ -8,7 +8,7 @@ There is no background service and no cloud. The app only scans private IPv4 net
 
 ## Status
 
-Steps 1-5 done: environment checker, discovery engine, database, FastAPI backend with login, and the web UI.
+Steps 1-6 done: environment checker, discovery engine, database, FastAPI backend with login, web UI, new device review, demo mode and data retention.
 
 ## Requirements
 
@@ -52,6 +52,23 @@ For development with auto-reload, from the repository root:
 Frontend development with hot reload: keep the backend running on port 8000, then in a second terminal
 `cd frontend; npm run dev` and open http://127.0.0.1:5173 (it forwards `/api` to the backend).
 Rebuild with `npm run build` when done; the backend serves `frontend\dist` on http://127.0.0.1:8000.
+
+## Demo mode (no real scanning)
+
+Set `SENTINEL_MOCK=1` in `.env` to try the app without Nmap. Scans then return the same synthetic
+devices every time, every page shows a **DEMO DATA** banner, and everything is stored in a separate
+`data\sentinel-demo.db`, so demo results never mix with your real history. The demo database needs its
+own user: `python scripts\create_user.py --demo`. Set `SENTINEL_MOCK=0` to go back to real scans.
+
+## Maintenance
+
+```powershell
+python scripts\purge_observations.py          # delete observations older than 90 days (asks first)
+python scripts\purge_observations.py --demo   # same for the demo database
+```
+
+Only per-scan observations are deleted. Devices, labels, device types, "known" flags, events and the scan
+list are kept. Nothing runs automatically.
 
 ## Tests
 

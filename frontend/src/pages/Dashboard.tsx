@@ -5,6 +5,7 @@ import {
   buttonClass, Card, deviceName, Empty, ErrorBox, EVENT_LABELS, formatDate, inputClass, Loading, PageHeader,
   ScanStatusBadge,
 } from "../components/ui";
+import NewDeviceReview, { reviewItems } from "../components/NewDeviceReview";
 import { useScans } from "../hooks";
 
 const PROFILES: { value: Profile; label: string }[] = [
@@ -115,7 +116,7 @@ export default function Dashboard() {
 
   const lastScan = scans.data?.[0];
   const seenNow = devices.data?.filter((d) => d.status === "Seen now").length;
-  const newDevices = events.data?.filter((e) => e.type === "new_device").length;
+  const review = devices.data && events.data ? reviewItems(devices.data, events.data) : undefined;
   const names = new Map(devices.data?.map((d) => [d.id, deviceName(d)]));
 
   return (
@@ -130,8 +131,10 @@ export default function Dashboard() {
           <p className="text-3xl font-semibold">{events.data?.length ?? "…"}</p>
           <a href="#/events" className="text-xs text-sky-700 underline">View events</a>
         </Card>
-        <Card title="New devices (unacknowledged)">
-          <p className="text-3xl font-semibold">{newDevices ?? "…"}</p>
+        <Card title="New devices to review">
+          <p className="text-3xl font-semibold">{review?.length ?? "…"}</p>
+          <a href="#review-heading" onClick={(e) => { e.preventDefault(); document.getElementById("review-heading")?.scrollIntoView(); }}
+             className="text-xs text-sky-700 underline">Review</a>
         </Card>
         <Card title="Last scan">
           {scans.isPending ? <p className="text-sm text-slate-500">Loading…</p> : lastScan ? (
@@ -151,6 +154,11 @@ export default function Dashboard() {
           <ErrorBox error={scans.error ?? devices.error ?? events.error} onRetry={() => { scans.refetch(); devices.refetch(); events.refetch(); }} />
         </div>
       )}
+
+      <section aria-labelledby="review-heading" className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <h2 id="review-heading" className="mb-2 text-lg font-semibold">New devices to review</h2>
+        {review ? <NewDeviceReview items={review} /> : !(devices.isError || events.isError) && <Loading what="new devices" />}
+      </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="scan-heading" className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">

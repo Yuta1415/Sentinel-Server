@@ -33,6 +33,21 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+DEMO_DB_PATH = REPO_ROOT / "data" / "sentinel-demo.db"  # mock mode only (SENTINEL_MOCK=1)
+ALEMBIC_INI = REPO_ROOT / "alembic.ini"
+
+
+def migrate_to_head(db_path: Path) -> None:
+    """Create or update a database file with the Alembic migrations (same as `alembic upgrade head`)."""
+    from alembic import command
+    from alembic.config import Config
+
+    cfg = Config(str(ALEMBIC_INI))
+    cfg.attributes["db_path"] = db_path
+    cfg.attributes["configure_logger"] = False
+    command.upgrade(cfg, "head")
+
+
 def create_db_engine(db_path: Path | None = None) -> Engine:
     """Engine for the SQLite file at db_path (default: data/sentinel.db). Creates the folder if needed."""
     db_path = Path(db_path or DEFAULT_DB_PATH)

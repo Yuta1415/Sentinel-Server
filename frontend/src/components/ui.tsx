@@ -36,6 +36,23 @@ export const EVENT_LABELS: Record<EventType, string> = {
   device_returned: "Device returned",
 };
 
+export const RANDOMIZED_MAC_NOTE =
+  "Some phones and computers use private or randomized MAC addresses to protect privacy. " +
+  "This is normal behavior and does not automatically indicate a suspicious device.";
+
+export function RandomizedMacNote() {
+  return <p className="rounded-md bg-violet-50 p-3 text-sm text-violet-900">{RANDOMIZED_MAC_NOTE}</p>;
+}
+
+/** Shown on every page in mock mode (SENTINEL_MOCK=1), so demo data is never mistaken for real data. */
+export function DemoBanner() {
+  return (
+    <div role="status" className="bg-amber-400 px-4 py-2 text-center text-sm font-bold text-amber-950">
+      DEMO DATA: synthetic devices from mock scan mode (SENTINEL_MOCK=1). No real network is scanned.
+    </div>
+  );
+}
+
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -80,7 +97,7 @@ export function MacCell({ mac, randomized }: { mac: string | null; randomized: b
       <span className="font-mono text-xs">{mac}</span>
       {randomized && (
         <span className="rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-800"
-              title="Private (randomized) MAC address. Normal for modern phones and laptops; not a sign of anything wrong.">
+              title={RANDOMIZED_MAC_NOTE}>
           Private
         </span>
       )}

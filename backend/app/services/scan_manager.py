@@ -8,6 +8,7 @@ Lifecycle of a scan row: running -> done (results recorded) or failed (safe erro
 """
 
 import logging
+import math
 import threading
 from datetime import datetime, timedelta
 
@@ -16,7 +17,7 @@ from sqlmodel import Session, select
 
 from app.database.engine import utcnow
 from app.database.models import Scan, ScanStatus
-from app.scanner import runner
+from app.scanner import mock, runner
 from app.scanner.runner import ScanError, run_discovery
 from app.scanner.subnet import detect_interfaces, select_network
 from app.services.scan_recorder import record_scan_results
@@ -40,8 +41,9 @@ class ScanCooldownError(Exception):
 
 
 class ScanManager:
-    def __init__(self, engine: Engine, timeout_seconds: int, cooldown_seconds: int):
+    def __init__(self, engine: Engine, timeout_seconds: int, cooldown_seconds: int, mock_mode: bool = False):
         self.engine = engine
+        self.mock_mode = mock_mode  # synthetic devices; Nmap and PowerShell are never started
         self.timeout_seconds = timeout_seconds
         self.cooldown = timedelta(seconds=cooldown_seconds)
         self._lock = threading.Lock()  # ponytail: process-wide lock, one app process by design
@@ -60,6 +62,10 @@ class ScanManager:
             logger.warning("Marked %d interrupted scan(s) as failed", len(stale))
         return len(stale)
 
+    def interfaces(self):
+        """Network adapters to offer. Mock mode: only the demo network, without running PowerShell."""
+        return [mock.MOCK_INTERFACE] if self.mock_mode else detect_interfaces()
+
     def is_busy(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
@@ -70,7 +76,7 @@ class ScanManager:
             if self._shutting_down or self.is_busy():
                 raise ScanBusyError("A scan is already running.")
             # Only a network this PC is actually connected to (also re-validates private, max /24).
-            network = select_network(network_text, detect_interfaces())
+            network = select_network(network_text, self.interfaces())
 
             now = utcnow()
             with Session(self.engine) as session:
@@ -94,11 +100,12 @@ class ScanManager:
         if last_start is None:
             return 0
         remaining = (last_start + self.cooldown - now).total_seconds()
-        return max(0, int(remaining) + (remaining % 1 > 0))  # round up
+        return max(0, math.ceil(remaining))  # round up; 0 once the cooldown is over
 
     def _run(self, scan_id: int, network, profile: str) -> None:
         try:
-            devices = run_discovery(network, self.timeout_seconds, profile)
+            discover = mock.mock_discovery if self.mock_mode else run_discovery
+            devices = discover(network, self.timeout_seconds, profile)
             with Session(self.engine) as session:
                 record_scan_results(session, scan_id, devices)
             logger.info("Scan %s finished: %d host(s)", scan_id, len(devices))
