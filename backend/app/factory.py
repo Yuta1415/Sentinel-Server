@@ -31,6 +31,12 @@ SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; object-src 'none'; "
                                "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 }
+# Only for /docs when ENABLE_API_DOCS=true: FastAPI's Swagger page loads its files from cdn.jsdelivr.net
+# and uses an inline script.
+DOCS_CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "img-src 'self' data: https://fastapi.tiangolo.com; object-src 'none'; base-uri 'none'; "
+            "frame-ancestors 'none'")
 
 
 def setup_logging(log_file: Path | None) -> None:
@@ -58,10 +64,11 @@ def create_app(settings: Settings, db_path: Path | None = None, log_file: Path |
         engine.dispose()
         logger.info("Home Network Sentinel stopped")
 
-    # No interactive docs: the API is for the app's own frontend. No CORS middleware at all:
+    # Interactive docs only with ENABLE_API_DOCS=true (development). No CORS middleware at all:
     # the frontend is served from the same origin, so no cross-origin access is allowed.
-    app = FastAPI(title="Home Network Sentinel", lifespan=lifespan,
-                  docs_url=None, redoc_url=None, openapi_url=None)
+    docs = settings.enable_api_docs
+    app = FastAPI(title="Home Network Sentinel", lifespan=lifespan, redoc_url=None,
+                  docs_url="/docs" if docs else None, openapi_url="/openapi.json" if docs else None)
     app.state.settings = settings
     app.state.engine = engine
     app.state.scan_manager = manager
@@ -81,6 +88,8 @@ def create_app(settings: Settings, db_path: Path | None = None, log_file: Path |
             response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
+        if docs and request.url.path == "/docs":
+            response.headers["Content-Security-Policy"] = DOCS_CSP
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response

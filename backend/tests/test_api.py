@@ -97,9 +97,21 @@ def test_unknown_host_header_is_refused(client):
     assert client.get("/api/health", headers={"Host": "evil.example"}).status_code == 400
 
 
-def test_no_api_docs_exposed(client):
+def test_no_api_docs_exposed_by_default(client):
     assert client.get("/docs").status_code == 404
     assert client.get("/openapi.json").status_code == 404
+
+
+def test_api_docs_when_enabled(db_path, fake_scanner):
+    app = create_app(settings_for_tests(enable_api_docs=True), db_path=db_path, log_file=None)
+    with TestClient(app, base_url=BASE) as client:
+        docs = client.get("/docs")
+        schema = client.get("/openapi.json").json()
+        health = client.get("/api/health")
+    assert docs.status_code == 200 and "cdn.jsdelivr.net" in docs.headers["Content-Security-Policy"]
+    assert "cdn.jsdelivr.net" not in health.headers["Content-Security-Policy"]  # relaxed only on /docs
+    assert "X-CSRF-Token" in str(schema["components"]["securitySchemes"])
+    assert "/api/auth/register" not in schema["paths"]
 
 
 # ---------------------------------------------------------------- authentication

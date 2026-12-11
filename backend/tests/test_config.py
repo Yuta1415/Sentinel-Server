@@ -40,6 +40,13 @@ def test_unsafe_or_invalid_settings_fail_startup(env, message):
         load(**env)
 
 
+def test_api_docs_off_by_default_and_never_with_lan():
+    assert load().enable_api_docs is False
+    assert load(ENABLE_API_DOCS="true").enable_api_docs is True
+    with pytest.raises(ConfigError, match="ENABLE_API_DOCS"):
+        load(ENABLE_API_DOCS="true", HOST="192.168.1.20", ALLOW_LAN_ACCESS="true")
+
+
 def test_lan_access_needs_explicit_flag():
     s = load(HOST="192.168.1.20", ALLOW_LAN_ACCESS="true")
     assert s.allowed_hosts == ["127.0.0.1", "localhost", "192.168.1.20"]

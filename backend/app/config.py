@@ -29,6 +29,7 @@ class Settings:
     scan_cooldown_seconds: int
     scan_timeout_seconds: int
     allow_lan_access: bool
+    enable_api_docs: bool = False  # development only: /docs and /openapi.json
 
     @property
     def allowed_hosts(self) -> list[str]:
@@ -108,6 +109,10 @@ def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | Non
     if allow_lan and not host_ip.is_private:
         raise ConfigError("HOST must be a private LAN address. Never expose this app to the internet.")
 
+    enable_docs = _bool(values, "ENABLE_API_DOCS", False)
+    if enable_docs and allow_lan:
+        raise ConfigError("ENABLE_API_DOCS=true is only allowed without LAN access (development on this PC).")
+
     secret = values.get("SESSION_SECRET", "")
     check_secret(secret)
 
@@ -118,4 +123,5 @@ def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | Non
         scan_cooldown_seconds=_int(values, "SCAN_COOLDOWN_SECONDS", 60, 0, 86400),
         scan_timeout_seconds=_int(values, "SCAN_TIMEOUT_SECONDS", 300, 10, 600),
         allow_lan_access=allow_lan,
+        enable_api_docs=enable_docs,
     )
