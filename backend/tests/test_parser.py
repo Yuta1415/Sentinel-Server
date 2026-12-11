@@ -106,3 +106,26 @@ def test_malformed_ip_host_is_skipped():
       <host><status state="up"/><address addr="192.168.50.2" addrtype="ipv4"/></host>
     </nmaprun>"""
     assert [str(d.ip) for d in parse_nmap_xml(xml)] == ["192.168.50.2"]
+
+
+# ---------------------------------------------------------------- port discovery output
+
+def test_parse_open_ports_keeps_only_open_tcp_ports_of_the_target():
+    from app.scanner.models import FoundPort
+    from app.scanner.parser import parse_open_ports
+
+    xml = (Path(__file__).parent / "fixtures" / "nmap_ports.xml").read_text(encoding="utf-8")
+    ports = parse_open_ports(xml, "192.168.50.10")
+    # closed, filtered, UDP, out-of-range and the other host's port 23 are all ignored; sorted by port
+    assert [p.port for p in ports] == [22, 443, 9100]
+    assert ports[1] == FoundPort(443, "https")
+    assert ports[0].service == "sshx"  # control characters stripped (untrusted text)
+    assert ports[2].service is None
+    assert parse_open_ports(xml, "192.168.50.11") == []
+
+
+def test_parse_open_ports_rejects_non_nmap_xml():
+    from app.scanner.parser import NmapXMLError, parse_open_ports
+
+    with pytest.raises(NmapXMLError):
+        parse_open_ports("<html/>", "192.168.50.10")

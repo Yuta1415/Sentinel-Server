@@ -5,6 +5,7 @@ import {
   buttonClass, deviceName, DeviceStatusBadge, Empty, ErrorBox, EVENT_LABELS, formatDate, inputClass, Loading, MacCell,
   PageHeader, RandomizedMacNote,
 } from "../components/ui";
+import PortDiscovery from "../components/PortDiscovery";
 
 const LABEL_MAX = 100;
 
@@ -75,6 +76,7 @@ function EditForm({ device }: { device: DeviceDetail }) {
 
 export default function DeviceDetailPage({ id }: { id: number }) {
   const device = useQuery({ queryKey: ["device", id], queryFn: () => api.device(id), enabled: Number.isInteger(id) });
+  const health = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: Infinity });
 
   if (!Number.isInteger(id)) return <ErrorBox error={new ApiError(404, "Device not found.")} />;
   if (device.isPending) return <Loading what="device" />;
@@ -142,6 +144,13 @@ export default function DeviceDetailPage({ id }: { id: number }) {
           </div>
         )}
       </section>
+
+      {health.data?.port_discovery && (
+        <section aria-labelledby="port-discovery" className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 id="port-discovery" className="mb-3 text-lg font-semibold">Port discovery</h2>
+          <PortDiscovery device={d} />
+        </section>
+      )}
 
       <section aria-labelledby="device-events" className="mt-6">
         <h2 id="device-events" className="mb-3 text-lg font-semibold">Events</h2>

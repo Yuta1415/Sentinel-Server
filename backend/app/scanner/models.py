@@ -29,3 +29,12 @@ class NetworkInterface:
     network: IPv4Network
     candidate: bool  # True only if it could be the home network
     reason: str
+
+
+@dataclass(frozen=True)
+class FoundPort:
+    """An open TCP port found by optional port discovery. `service` is Nmap's guess from its port
+    table (no probing of the service itself); untrusted text."""
+
+    port: int
+    service: str | None

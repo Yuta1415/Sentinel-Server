@@ -1,4 +1,4 @@
-"""Retention: old observations are deleted; devices, labels and events are kept."""
+"""Retention: old observations and port scans are deleted; devices, labels and events are kept."""
 
 from datetime import timedelta
 
@@ -7,7 +7,7 @@ from sqlmodel import select
 from tests_helpers import make_device
 
 from app.database.engine import utcnow
-from app.database.models import Device, Event, EventType, Observation, Scan, ScanStatus
+from app.database.models import Device, Event, EventType, Observation, OpenPort, PortScan, Scan, ScanStatus
 from app.services import retention
 
 
@@ -24,16 +24,24 @@ def history(session):
                                 observed_at=now - timedelta(days=days)))
     session.add(Event(device_id=device.id, scan_id=scan.id, type=EventType.new_device, detail="synthetic",
                       created_at=now - timedelta(days=200)))
+    for days in (120, 10):
+        port_scan = PortScan(device_id=device.id, ip="192.168.50.7", status=ScanStatus.done,
+                             started_at=now - timedelta(days=days))
+        session.add(port_scan)
+        session.commit()
+        session.add(OpenPort(port_scan_id=port_scan.id, port=80, service="http"))
     session.commit()
     return now
 
 
-def test_deletes_only_observations_older_than_90_days(session, history):
+def test_deletes_only_records_older_than_90_days(session, history):
     cutoff = retention.cutoff_for(history)
-    assert retention.count_old_observations(session, cutoff) == 2
+    assert retention.count_old_records(session, cutoff) == (2, 1)
     session.commit()  # end the read transaction before taking the write lock
 
-    assert retention.delete_old_observations(session, cutoff) == 2
+    assert retention.delete_old_records(session, cutoff) == (2, 1)
+    assert len(session.exec(select(PortScan)).all()) == 1
+    assert len(session.exec(select(OpenPort)).all()) == 1  # the old scan's port went with it
     remaining = session.exec(select(Observation)).all()
     assert sorted((history - o.observed_at).days for o in remaining) == [0, 89]
 
@@ -50,6 +58,6 @@ def test_failed_delete_rolls_back(session, history, monkeypatch):
 
     monkeypatch.setattr(session, "execute", broken)
     with pytest.raises(RuntimeError):
-        retention.delete_old_observations(session, cutoff)
+        retention.delete_old_records(session, cutoff)
     monkeypatch.undo()
     assert len(session.exec(select(Observation)).all()) == 4

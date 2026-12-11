@@ -31,6 +31,7 @@ class Settings:
     allow_lan_access: bool
     enable_api_docs: bool = False  # development only: /docs and /openapi.json
     mock_mode: bool = False  # SENTINEL_MOCK=1: synthetic devices, separate demo database, no Nmap
+    enable_port_discovery: bool = False  # optional port discovery of authorized devices; off by default
 
     @property
     def allowed_hosts(self) -> list[str]:
@@ -126,4 +127,5 @@ def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | Non
         allow_lan_access=allow_lan,
         enable_api_docs=enable_docs,
         mock_mode=_bool(values, "SENTINEL_MOCK", False),
+        enable_port_discovery=_bool(values, "ENABLE_PORT_DISCOVERY", False),
     )

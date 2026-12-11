@@ -24,6 +24,8 @@ def _device_out(device: Device, latest: Observation | None, now) -> dict:
         "ip": latest.ip if latest else None,
         "hostname": latest.hostname if latest else None,
         "vendor": latest.vendor if latest else None,
+        "is_allowed_for_port_scan": device.is_allowed_for_port_scan,
+        "port_scan_authorized_at": device.port_scan_authorized_at,
     }
 
 

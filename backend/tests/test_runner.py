@@ -152,3 +152,39 @@ def test_terminate_active_scan_kills_running_process(calls):
 def test_conftest_blocks_real_subprocess():
     with pytest.raises(AssertionError, match="real process"):
         subprocess.run(["nmap", "-sn", "192.168.1.0/24"], check=False)
+
+
+# ---------------------------------------------------------------- port discovery
+
+PORTS_XML = (Path(__file__).parent / "fixtures" / "nmap_ports.xml").read_text(encoding="utf-8")
+
+
+def test_port_scan_uses_fixed_arguments_for_one_address(calls):
+    calls["behaviour"] = lambda: FakeResult(stdout=PORTS_XML)
+    ports = runner.run_port_scan("192.168.50.10", timeout_seconds=60)
+    assert [p.port for p in ports] == [22, 443, 9100]
+    args, kwargs = calls["calls"][0]
+    assert args == [FAKE_NMAP, "-sT", "-n", "-Pn", "--top-ports", "100", "-T3", "--max-retries", "1",
+                    "--host-timeout", "120s", "-oX", "-", "192.168.50.10"]
+    assert kwargs["shell"] is False
+
+
+def test_port_scan_arguments_exclude_intrusive_options():
+    forbidden = {"-sV", "-O", "-A", "-sU", "-sC", "--script", "-p-", "--version-all", "-T5"}
+    assert not forbidden & set(runner.PORT_SCAN_ARGS)
+    assert not any(a.startswith("--script") for a in runner.PORT_SCAN_ARGS)
+
+
+@pytest.mark.parametrize("ip", ["8.8.8.8", "127.0.0.1", "169.254.1.1", "192.168.50.0/24", "192.168.50.10 -sV",
+                                "-oN x", ""])
+def test_port_scan_refuses_anything_but_one_private_address(calls, ip):
+    with pytest.raises((InvalidNetworkError, ValueError)):
+        runner.run_port_scan(ip, timeout_seconds=60)
+    assert calls["calls"] == []
+
+
+def test_port_scan_failure_is_safe(calls):
+    calls["behaviour"] = lambda: FakeResult(returncode=1, stderr="secret detail")
+    with pytest.raises(ScanError, match="See the server log") as info:
+        runner.run_port_scan("192.168.50.10", timeout_seconds=60)
+    assert "secret" not in str(info.value)

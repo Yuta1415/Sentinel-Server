@@ -86,6 +86,31 @@ class DeviceOut(BaseModel):
     ip: str | None  # From the latest observation; an IP is not an identity
     hostname: str | None
     vendor: str | None
+    is_allowed_for_port_scan: bool
+    port_scan_authorized_at: datetime | None
+
+
+class PortScanPermission(StrictRequest):
+    """Allow or revoke port discovery for one device. Allowing requires confirm_owner=true."""
+
+    allowed: bool
+    confirm_owner: bool = False
+
+
+class OpenPortOut(BaseModel):
+    port: int
+    service: str | None
+
+
+class PortScanOut(BaseModel):
+    id: int
+    device_id: int
+    ip: str
+    status: ScanStatus
+    started_at: datetime | None
+    finished_at: datetime | None
+    error: str | None
+    open_ports: list[OpenPortOut]
 
 
 class EventOut(BaseModel):
