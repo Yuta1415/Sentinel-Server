@@ -4,13 +4,15 @@ Safety rules enforced here:
 - The network is validated again, even if the caller already did.
 - Arguments come only from a fixed profile, as a list (never a shell string, shell=False).
 - Nmap runs from its standard install folder, not whatever "nmap" is on PATH.
-- On timeout, subprocess.run kills the Nmap process and waits for it to exit.
+- On timeout, the Nmap process is killed and waited for.
+- The running process is tracked so terminate_active_scan() can stop it at server shutdown.
 - Raw Nmap stderr is only logged on the server, never put in error messages for the frontend.
 """
 
 import logging
 import os
 import subprocess
+import threading
 from pathlib import Path
 
 from app.scanner.models import Device
@@ -26,6 +28,20 @@ MAX_TIMEOUT_SECONDS = 600
 
 class ScanError(Exception):
     """A scan failed. The message is safe to show to the user."""
+
+
+# The Nmap process currently running (one scan at a time), so shutdown can kill it.
+_active_process: subprocess.Popen | None = None
+_active_lock = threading.Lock()
+
+
+def terminate_active_scan() -> bool:
+    """Kill the running Nmap process, if any. Returns True if one was killed."""
+    with _active_lock:
+        if _active_process is not None and _active_process.poll() is None:
+            _active_process.kill()
+            return True
+    return False
 
 
 def find_nmap() -> str | None:
@@ -59,25 +75,35 @@ def run_discovery(network, timeout_seconds: int, profile_name: str = "quick") ->
         raise ScanError("Nmap is not installed. Run scripts\\check_env.py for help.")
     command = build_command(nmap_path, network, profile_name)
 
+    global _active_process
     try:
-        result = subprocess.run(
-            command, shell=False, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=timeout_seconds, check=False,
+        process = subprocess.Popen(
+            command, shell=False, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace",
         )
-    except subprocess.TimeoutExpired:
-        # subprocess.run has already killed Nmap and collected its output at this point.
-        logger.warning("Nmap scan of %s timed out after %s seconds", network, timeout_seconds)
-        raise ScanError(f"The scan did not finish within {timeout_seconds} seconds and was stopped.") from None
     except OSError as exc:
         logger.warning("Nmap could not be started: %s", exc)
         raise ScanError("Nmap could not be started.") from None
 
-    if result.returncode != 0:
-        logger.warning("Nmap exited with code %s: %s", result.returncode, (result.stderr or "").strip()[:500])
+    with _active_lock:
+        _active_process = process
+    try:
+        stdout, stderr = process.communicate(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.communicate()  # Wait for it to exit and release its pipes.
+        logger.warning("Nmap scan of %s timed out after %s seconds", network, timeout_seconds)
+        raise ScanError(f"The scan did not finish within {timeout_seconds} seconds and was stopped.") from None
+    finally:
+        with _active_lock:
+            _active_process = None
+
+    if process.returncode != 0:
+        logger.warning("Nmap exited with code %s: %s", process.returncode, (stderr or "").strip()[:500])
         raise ScanError("Nmap reported an error. See the server log for details.")
 
     try:
-        return parse_nmap_xml(result.stdout)
+        return parse_nmap_xml(stdout)
     except NmapXMLError as exc:
         logger.warning("Could not parse Nmap output: %s", exc)
         raise ScanError("Nmap output could not be read.") from None

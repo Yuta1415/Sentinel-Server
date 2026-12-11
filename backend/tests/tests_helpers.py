@@ -33,3 +33,15 @@ def found(ip: str, mac: str | None = None, hostname: str | None = None, vendor: 
     randomized = None if mac is None else bool(int(mac[:2], 16) & 0x02)
     return ScannedDevice(ip=IPv4Address(ip), mac=mac, vendor=None if randomized else vendor,
                          hostname=hostname, mac_randomized=randomized)
+
+
+def settings_for_tests(**overrides):
+    """Valid settings with a random secret, without reading .env or the real environment."""
+    import secrets
+
+    from app.config import Settings
+
+    values = {"host": "127.0.0.1", "port": 8000, "session_secret": secrets.token_urlsafe(48),
+              "scan_cooldown_seconds": 60, "scan_timeout_seconds": 60, "allow_lan_access": False}
+    values.update(overrides)
+    return Settings(**values)

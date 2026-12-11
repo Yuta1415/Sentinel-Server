@@ -21,10 +21,17 @@ PHONE_B = "DA:A1:19:00:00:02"  # randomized
 
 def scan(session, devices, subnet=SUBNET, at=None):
     """Create a running scan, record the devices, return the events."""
+    return record_scan_results(session, running_scan(session, subnet), devices, now=at)
+
+
+def running_scan(session, subnet=SUBNET):
+    """Insert a running scan and return its id, leaving no transaction open (like the scan manager)."""
     s = Scan(subnet=subnet, profile="standard", status=ScanStatus.running, started_at=utcnow())
     session.add(s)
     session.commit()
-    return record_scan_results(session, s.id, devices, now=at)
+    scan_id = s.id  # reading the id starts a read transaction...
+    session.commit()  # ...which is ended here, so the recorder can take the write lock
+    return scan_id
 
 
 
@@ -125,6 +132,13 @@ def test_randomized_mac_change_makes_no_identity_claims(session):
     assert session.exec(select(Device).where(Device.mac == PHONE_A)).one().last_seen < utcnow()
 
 
+def test_write_lock_refused_inside_open_transaction(session):
+    scan_id = running_scan(session)
+    session.get(Scan, scan_id)  # starts a transaction
+    with pytest.raises(RuntimeError, match="before the session's first query"):
+        record_scan_results(session, scan_id, [])
+
+
 def test_last_seen_updates(session):
     t1 = utcnow() - timedelta(hours=2)
     scan(session, [found("192.168.50.1", ROUTER)], at=t1)
@@ -134,19 +148,17 @@ def test_last_seen_updates(session):
 
 
 def test_failure_rolls_back_everything(session):
-    s = Scan(subnet=SUBNET, profile="quick", status=ScanStatus.running)
-    session.add(s)
-    session.commit()
+    scan_id = running_scan(session)
     bad = found("192.168.50.2")
     object.__setattr__(bad, "ip", None)  # simulate corrupt input: observation ip is NOT NULL
 
     with pytest.raises(IntegrityError):
-        record_scan_results(session, s.id, [found("192.168.50.1", ROUTER), bad])
+        record_scan_results(session, scan_id, [found("192.168.50.1", ROUTER), bad])
 
     assert count(session, Device) == 0
     assert count(session, Observation) == 0
     assert count(session, Event) == 0
-    assert session.get(Scan, s.id).status == ScanStatus.running
+    assert session.get(Scan, scan_id).status == ScanStatus.running
 
 
 @pytest.mark.parametrize("age, expected", [

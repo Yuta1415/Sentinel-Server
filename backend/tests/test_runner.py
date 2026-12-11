@@ -1,4 +1,4 @@
-"""Runner tests. subprocess.run is always faked: no real Nmap, no real network traffic."""
+"""Runner tests. subprocess.Popen is always faked: no real Nmap, no real network traffic."""
 
 import subprocess
 from pathlib import Path
@@ -21,15 +21,37 @@ class FakeResult:
 
 @pytest.fixture
 def calls(monkeypatch):
-    """Fake Nmap. Records every call; returns the fixture XML unless a test changes `behaviour`."""
-    recorded = {"calls": [], "behaviour": lambda: FakeResult(stdout=FIXTURE_XML)}
+    """Fake Nmap process. Records every start; communicate() returns the fixture XML unless a test
+    changes `behaviour` (a function returning FakeResult or raising)."""
+    recorded = {"calls": [], "behaviour": lambda: FakeResult(stdout=FIXTURE_XML),
+                "start_error": None, "killed": False, "timeouts": []}
 
-    def fake_run(args, **kwargs):
-        recorded["calls"].append((args, kwargs))
-        return recorded["behaviour"]()
+    class FakePopen:
+        def __init__(self, args, **kwargs):
+            if recorded["start_error"]:
+                raise recorded["start_error"]
+            recorded["calls"].append((args, kwargs))
+            self.returncode = None
+            self._first = True
+
+        def communicate(self, timeout=None):
+            recorded["timeouts"].append(timeout)
+            if self._first:
+                self._first = False
+                result = recorded["behaviour"]()
+                self.returncode = result.returncode
+                return result.stdout, result.stderr
+            return "", ""
+
+        def kill(self):
+            recorded["killed"] = True
+            self.returncode = -9
+
+        def poll(self):
+            return self.returncode
 
     monkeypatch.setattr(runner, "find_nmap", lambda: FAKE_NMAP)
-    monkeypatch.setattr(runner.subprocess, "run", fake_run)
+    monkeypatch.setattr(runner.subprocess, "Popen", FakePopen)
     return recorded
 
 
@@ -40,9 +62,9 @@ def test_successful_scan_uses_fixed_argument_list(calls):
     args, kwargs = calls["calls"][0]
     assert args == [FAKE_NMAP, "-sn", "-n", "-T4", "-oX", "-", "192.168.50.0/24"]
     assert kwargs["shell"] is False
-    assert kwargs["capture_output"] is True
+    assert kwargs["stdout"] is subprocess.PIPE and kwargs["stderr"] is subprocess.PIPE
     assert kwargs["text"] is True
-    assert kwargs["timeout"] == 60
+    assert calls["timeouts"] == [60]
 
 
 def test_standard_profile_arguments(calls):
@@ -84,6 +106,7 @@ def test_timeout_raises_safe_error(calls):
     calls["behaviour"] = timed_out
     with pytest.raises(ScanError, match="did not finish within 60 seconds"):
         run_discovery("192.168.1.0/24", timeout_seconds=60)
+    assert calls["killed"] is True  # the timed-out process is killed, not left running
 
 
 def test_process_failure_hides_stderr(calls):
@@ -97,10 +120,7 @@ def test_process_failure_hides_stderr(calls):
 
 
 def test_nmap_cannot_start(calls):
-    def missing():
-        raise FileNotFoundError("nmap.exe")
-
-    calls["behaviour"] = missing
+    calls["start_error"] = FileNotFoundError("nmap.exe")
     with pytest.raises(ScanError, match="could not be started"):
         run_discovery("192.168.1.0/24", timeout_seconds=60)
 
@@ -115,6 +135,18 @@ def test_nmap_not_installed(monkeypatch):
     monkeypatch.setattr(runner, "find_nmap", lambda: None)
     with pytest.raises(ScanError, match="not installed"):
         run_discovery("192.168.1.0/24", timeout_seconds=60)
+
+
+def test_terminate_active_scan_kills_running_process(calls):
+    def interrupted():
+        assert runner.terminate_active_scan() is True  # shutdown arrives while Nmap runs
+        return FakeResult(returncode=-9)
+
+    calls["behaviour"] = interrupted
+    with pytest.raises(ScanError):
+        run_discovery("192.168.1.0/24", timeout_seconds=60)
+    assert calls["killed"] is True
+    assert runner.terminate_active_scan() is False  # nothing left running
 
 
 def test_conftest_blocks_real_subprocess():
