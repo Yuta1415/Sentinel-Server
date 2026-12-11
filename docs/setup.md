@@ -175,6 +175,30 @@ python scripts\purge_observations.py      # delete observations and port scans o
 Devices, labels and events are kept. Logs are in `logs\` (`server.log` for the server, `sentinel.log` for app
 events); both rotate automatically.
 
+### Backup and restore
+
+```powershell
+python scripts\backup_db.py           # make a backup in data\backups\ (safe while Sentinel runs)
+python scripts\backup_db.py --list    # list backups
+```
+
+Make one before updating Sentinel. To restore:
+
+```powershell
+.\scripts\stop.ps1
+python scripts\backup_db.py --restore data\backups\sentinel-20261211-153000.db
+.\scripts\start.ps1
+```
+
+The restore checks that the file is a healthy Sentinel database, asks you to type `yes`, and first saves the
+current database as one more backup, so a restore can be undone. Backups contain your device list and login
+hashes: keep them on this PC or another drive you control.
+
+### Change your password
+
+**Settings** page, "Change password". Any other browser that was signed in is signed out. Settings also shows
+whether Nmap, Npcap and Administrator rights are in place, which options are on, and when the last backup was made.
+
 ## Troubleshooting
 
 | Problem | What to do |

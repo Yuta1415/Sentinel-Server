@@ -16,4 +16,5 @@ export const ServicesIcon = (p: { className?: string }) => <Icon {...p}><rect x=
 export const GlobeIcon = (p: { className?: string }) => <Icon {...p}><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17" /></Icon>;
 export const BellIcon = (p: { className?: string }) => <Icon {...p}><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15Z" /><path d="M10 20.5h4" /></Icon>;
 export const HistoryIcon = (p: { className?: string }) => <Icon {...p}><path d="M4 12a8 8 0 1 0 2.3-5.6L4 8.7" /><path d="M4 4v4.7h4.7" /><path d="M12 8v4.5l3 2" /></Icon>;
+export const SettingsIcon = (p: { className?: string }) => <Icon {...p}><circle cx="12" cy="12" r="3" /><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8" /></Icon>;
 export const RouterIcon = (p: { className?: string }) => <Icon {...p}><rect x="3" y="12.5" width="18" height="7" rx="2" /><path d="M7 16h.01M10.5 16h.01" /><path d="M15 12.5 18 5" /><path d="M8.5 8.2a5 5 0 0 1 7 0" /></Icon>;

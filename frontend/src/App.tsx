@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import { BellIcon, DevicesIcon, GlobeIcon, HistoryIcon, HomeIcon, RouterIcon, ServicesIcon } from "./components/icons";
+import { BellIcon, DevicesIcon, GlobeIcon, HistoryIcon, HomeIcon, RouterIcon, ServicesIcon, SettingsIcon } from "./components/icons";
 import { buttonClass, DemoBanner, Loading } from "./components/ui";
 import Dashboard from "./pages/Dashboard";
 import DeviceDetailPage from "./pages/DeviceDetail";
@@ -10,6 +10,7 @@ import Events from "./pages/Events";
 import Login from "./pages/Login";
 import Scans from "./pages/Scans";
 import Services from "./pages/Services";
+import SettingsPage from "./pages/Settings";
 import Sites from "./pages/Sites";
 
 // Hash routes (#/devices/12): no router dependency, and FastAPI only ever needs to serve index.html.
@@ -34,6 +35,7 @@ const NAV: { href: string; page: string; label: string; icon: typeof HomeIcon; n
   { href: "#/sites", page: "sites", label: "Sites visited", icon: GlobeIcon, needs: "dns_insights" },
   { href: "#/events", page: "events", label: "Activity", icon: BellIcon },
   { href: "#/scans", page: "scans", label: "Scan history", icon: HistoryIcon },
+  { href: "#/settings", page: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
 export default function App() {
@@ -79,6 +81,7 @@ export default function App() {
   else if (page === "events") content = <Events />;
   else if (page === "scans") content = <Scans />;
   else if (page === "services") content = <Services />;
+  else if (page === "settings") content = <SettingsPage />;
   else if (page === "sites" && health.data?.dns_insights) content = <Sites />;
   else content = <Dashboard />;
 

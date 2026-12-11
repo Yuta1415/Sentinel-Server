@@ -64,6 +64,16 @@ Off unless `ENABLE_PORT_DISCOVERY=true`; while off, its API routes answer 404 an
   names, and everything is shown as plain text.
 - No traffic capture or interception: devices that do not use AdGuard Home for DNS simply do not appear.
 
+## Password change, system status, backups
+
+- Changing the password needs the current password and a CSRF token, shares the login rate limit (5 tries a
+  minute), and signs out every other session of that user.
+- `GET /api/system` is read-only and starts no process: it checks file locations, the Administrator flag, and
+  counts from the database.
+- Backups (`data\backups\`) hold the same data as the database, including password hashes; they are ignored by
+  git. A restore refuses while the PID file shows Sentinel running, verifies the file (`integrity_check` and the
+  expected tables), asks for confirmation, and saves the current database first.
+
 ## Process execution
 
 - Nmap is started with `subprocess` and an **argument list**, never `shell=True`.

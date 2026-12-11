@@ -106,6 +106,12 @@ export interface ServiceOut {
 export interface ServiceCreate { name: string; device_id: number | null; kind: ServiceKind; port: number; path: string }
 export interface ServiceSuggestion { device_id: number; port: number; kind: ServiceKind; name: string }
 
+export interface SystemOut {
+  nmap_found: boolean; npcap_library_found: boolean; running_as_admin: boolean; demo_mode: boolean;
+  port_discovery: boolean; sites_visited: boolean; lan_access: boolean; address: string; devices: number;
+  database_mb: number; last_backup_at: string | null; last_scan_hosts: number | null; last_scan_hosts_with_mac: number | null;
+}
+
 export const api = {
   health: () => request<Health>("GET", "/api/health"),
   login: (username: string, password: string) =>
@@ -127,6 +133,9 @@ export const api = {
   setPortScanPermission: (id: number, allowed: boolean, confirmOwner: boolean) =>
     request<DeviceDetail>("POST", `/api/devices/${id}/port-scan-permission`, { allowed, confirm_owner: confirmOwner }),
   dnsInsights: () => request<DnsInsightsOut>("GET", "/api/dns-insights"),
+  system: () => request<SystemOut>("GET", "/api/system"),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>("POST", "/api/auth/change-password", { current_password, new_password }),
   services: () => request<ServiceOut[]>("GET", "/api/services"),
   addService: (body: ServiceCreate) => request<ServiceOut>("POST", "/api/services", body),
   deleteService: (id: number) => request<void>("DELETE", `/api/services/${id}`),

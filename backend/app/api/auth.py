@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlmodel import Session
 
 from app.api.deps import csrf_user, current_user, get_db
-from app.api.schemas import LoginRequest, LoginResponse
+from app.api.schemas import ChangePasswordRequest, LoginRequest, LoginResponse
 from app.database.models import User
 from app.services import auth
 
@@ -45,6 +45,26 @@ def logout(request: Request, response: Response, _user: User = Depends(csrf_user
     response.delete_cookie(auth.SESSION_COOKIE, path="/", httponly=True, samesite="lax")
     response.status_code = 204
     return response
+
+
+@router.post("/change-password", status_code=204)
+def change_password(body: ChangePasswordRequest, request: Request, user: User = Depends(csrf_user),
+                    db: Session = Depends(get_db)):
+    """Needs the current password. Shares the login rate limit, so it cannot be used to guess passwords."""
+    retry_after = request.app.state.login_limiter.check(_client_ip(request))
+    if retry_after:
+        raise HTTPException(status_code=429, detail="Too many attempts. Try again in a minute.",
+                            headers={"Retry-After": str(int(retry_after) + 1)})
+    if auth.authenticate(db, user.username, body.current_password) is None:
+        raise HTTPException(status_code=422, detail="Your current password is not correct.")
+    problem = auth.password_problem(body.new_password)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+    if body.new_password == body.current_password:
+        raise HTTPException(status_code=422, detail="Choose a password that is different from the current one.")
+    auth.change_password(db, request.app.state.settings.session_secret, user, body.new_password,
+                         request.cookies[auth.SESSION_COOKIE])
+    return Response(status_code=204)
 
 
 @router.get("/me", response_model=LoginResponse)

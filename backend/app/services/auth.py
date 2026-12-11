@@ -98,6 +98,20 @@ def revoke_session(session: Session, secret: str, token: str) -> None:
         session.commit()
 
 
+def change_password(session: Session, secret: str, user: User, new_password: str, keep_token: str) -> None:
+    """Set a new password and sign out every other session of this user (the current one stays)."""
+    user.password_hash = hash_password(new_password)
+    session.add(user)
+    keep = hash_token(secret, keep_token)
+    now = utcnow()
+    for row in session.exec(select(UserSession).where(UserSession.user_id == user.id,
+                                                      UserSession.revoked_at.is_(None))):
+        if row.token_hash != keep:
+            row.revoked_at = now
+            session.add(row)
+    session.commit()
+
+
 class LoginRateLimiter:
     """At most `limit` login attempts per `window` seconds per client IP (in memory).
 
