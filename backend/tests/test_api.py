@@ -85,7 +85,8 @@ def wait_for_scan(app):
 
 def test_health_and_security_headers(client):
     response = client.get("/api/health")
-    assert response.status_code == 200 and response.json() == {"status": "ok", "demo": False, "port_discovery": False}
+    assert response.status_code == 200 and response.json() == {"status": "ok", "demo": False, "port_discovery": False,
+                                                                   "dns_insights": False}
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "DENY"
     assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]

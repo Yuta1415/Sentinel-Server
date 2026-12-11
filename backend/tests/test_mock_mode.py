@@ -62,7 +62,8 @@ def scan(app, client, headers, profile="quick"):
 
 def test_mock_scan_returns_synthetic_devices_without_any_subprocess(demo, process_calls):
     app, client, headers = demo
-    assert client.get("/api/health").json() == {"status": "ok", "demo": True, "port_discovery": False}
+    assert client.get("/api/health").json() == {"status": "ok", "demo": True, "port_discovery": False,
+                                                 "dns_insights": True}
     assert client.get("/api/networks").json() == [{"network": "192.168.77.0/24", "interface": "Demo network"}]
 
     result = scan(app, client, headers, profile="standard")

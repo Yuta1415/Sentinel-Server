@@ -125,6 +125,35 @@ class OpenPort(SQLModel, table=True):
     service: str | None = Field(default=None, max_length=50)  # Nmap's guess from its port table; untrusted
 
 
+class ServiceKind(str, Enum):
+    http = "http"
+    https = "https"
+    tcp = "tcp"
+
+
+class Service(SQLModel, table=True):
+    """A home service the user registered (media server, router page, file share...).
+
+    It belongs to a device (identity by MAC); the address checked is that device's latest observed IP,
+    because IPs change. device_id NULL means "This PC" (checked at 127.0.0.1).
+    """
+
+    __tablename__ = "services"
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(max_length=60)
+    device_id: int | None = Field(default=None, foreign_key="devices.id", ondelete="CASCADE", index=True)
+    kind: ServiceKind = Field(sa_type=_enum(ServiceKind, "service_kind"))
+    port: int
+    path: str = Field(default="/", max_length=200)  # HTTP(S) only
+    created_at: datetime = Field(default_factory=utcnow)
+    # Result of the last on-demand check. Checks only run when the user asks.
+    last_checked_at: datetime | None = None
+    last_up: bool | None = None
+    last_detail: str | None = Field(default=None, max_length=100)
+    last_response_ms: int | None = None
+
+
 class User(SQLModel, table=True):
     __tablename__ = "users"
 

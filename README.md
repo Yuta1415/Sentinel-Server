@@ -29,6 +29,11 @@ press **Scan Network**, and stops when you stop it or the PC sleeps or shuts dow
 - **Scan history**, with errors for failed scans.
 - **Demo mode** (`SENTINEL_MOCK=1`): synthetic devices in a separate database, no Nmap.
 - **Data retention**: a manual script deletes observations and port scan results older than 90 days.
+- **Home services**: list your own services (media server, file share, printer, router page) by device and
+  check on demand whether they answer. Suggestions come from port discovery results.
+- **Optional sites visited** (`ADGUARD_URL`): which site names each device looked up most, read from the
+  query log of your own AdGuard Home DNS server. Names only; nothing is stored. See
+  [docs/sites-visited.md](docs/sites-visited.md).
 - **Optional port discovery** (`ENABLE_PORT_DISCOVERY=true`): open TCP ports (Nmap's top 100) of one device
   at a time, only after you confirm you own it, and only after its MAC address is confirmed at its current IP.
 - **Security**: Argon2 passwords, server-side sessions in HttpOnly cookies, CSRF protection, strict security

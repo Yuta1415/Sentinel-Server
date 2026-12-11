@@ -47,7 +47,12 @@ _OPEN_PORTS = {
 }
 
 
+def mock_open_ports(ip) -> list[FoundPort]:
+    """The fixed synthetic open ports of a demo device."""
+    return [FoundPort(port, service) for port, service in _OPEN_PORTS.get(str(ip), [])]
+
+
 def mock_port_scan(ip, timeout_seconds: int) -> list[FoundPort]:
     """Same signature as runner.run_port_scan: fixed synthetic open ports, no network traffic."""
     time.sleep(MOCK_DELAY_SECONDS)
-    return [FoundPort(port, service) for port, service in _OPEN_PORTS.get(str(ip), [])]
+    return mock_open_ports(ip)

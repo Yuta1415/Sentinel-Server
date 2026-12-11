@@ -61,6 +61,10 @@ database. At the next start, scans left "running" by a crash are marked failed.
 
 Identity, statuses and events in detail: [devices-and-scans.md](devices-and-scans.md).
 
+**Optional sites visited** (`ADGUARD_URL`): `GET /api/dns-insights` reads AdGuard Home's query log over its
+API, groups lookups by client IP and site name, and matches client IPs to devices by their latest observed IP.
+Nothing is written to the database. Details: [sites-visited.md](sites-visited.md).
+
 **Optional port discovery** (`ENABLE_PORT_DISCOVERY=true`): `POST /api/devices/{id}/port-scans` checks, under
 the same lock and cooldown, that the device has a MAC, is authorized, and that its latest IP is on a connected
 network; inserts a `port_scans` row and starts a thread. The thread runs host discovery on that one IP and
@@ -80,6 +84,7 @@ SQLite file `data/sentinel.db` (demo mode: `data/sentinel-demo.db`), WAL journal
 | `events` | new_device, ip_changed, hostname_changed, device_returned; acknowledged flag. Unique per device, scan and type. |
 | `port_scans` | Optional port discovery runs: device, scanned IP, status, start/end time, safe error text. |
 | `open_ports` | Open TCP ports per port scan, with Nmap's port-table service name. |
+| `services` | Home services: name, device (NULL = this PC), check type (http, https, tcp), port, path, last check result. |
 | `users` | Username and Argon2 password hash. |
 | `sessions` | HMAC of the session token, user, expiry, revocation time. |
 

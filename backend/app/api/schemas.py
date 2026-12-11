@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.database.models import EventType, ScanStatus
+from app.database.models import EventType, ScanStatus, ServiceKind
 from app.services.device_status import DeviceStatus
 
 DEVICE_TYPES = ("unknown", "router", "computer", "laptop", "phone", "tablet", "tv", "printer",
@@ -131,3 +131,53 @@ class DeviceDetail(DeviceOut):
 class NetworkOut(BaseModel):
     network: str
     interface: str
+
+
+class ServiceCreate(StrictRequest):
+    """A home service to list and check. device_id null = this PC."""
+
+    name: str = Field(min_length=1, max_length=60)
+    device_id: int | None = None
+    kind: ServiceKind
+    port: int = Field(ge=1, le=65535)
+    path: str = Field(default="/", max_length=200)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Name must not be empty.")
+        if any(ord(c) < 32 or 127 <= ord(c) < 160 for c in value):
+            raise ValueError("Name must not contain control characters.")
+        return value
+
+    @field_validator("path")
+    @classmethod
+    def clean_path(cls, value: str) -> str:
+        # A plain URL path: starts with "/", no spaces, control characters, scheme or host part.
+        if not value.startswith("/") or value.startswith("//") or any(ord(c) <= 32 or ord(c) >= 127 for c in value):
+            raise ValueError("Path must start with / and contain no spaces or special characters.")
+        return value
+
+
+class ServiceOut(BaseModel):
+    id: int
+    name: str
+    device_id: int | None
+    kind: ServiceKind
+    port: int
+    path: str
+    address: str | None  # what a check uses now: 127.0.0.1, the device's latest IP, or None if unknown
+    url: str | None  # link for HTTP(S) services
+    last_checked_at: datetime | None
+    last_up: bool | None
+    last_detail: str | None
+    last_response_ms: int | None
+
+
+class ServiceSuggestion(BaseModel):
+    device_id: int
+    port: int
+    kind: ServiceKind
+    name: str

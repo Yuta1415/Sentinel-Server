@@ -42,6 +42,28 @@ Off unless `ENABLE_PORT_DISCOVERY=true`; while off, its API routes answer 404 an
 - Results (open port numbers and Nmap's port-table name) are stored as untrusted text, shown as plain text, and
   deleted by the 90-day purge. They never raise alerts.
 
+## Home services checks
+
+- Run only when the user opens the Services page or presses Check now (CSRF-protected), never in the background.
+- One check per service: a TCP connect, or one HTTP(S) GET of the configured path where only the status line is
+  read. No redirects followed, no credentials or cookies sent, no crawling. HTTPS certificates are not verified
+  (home devices use self-signed ones); nothing secret is sent.
+- Targets: 127.0.0.1 for "This PC", otherwise the device's latest IP, which must be private and on a network
+  this PC is connected to. Anything else is reported as "Not checked" without a connection.
+- One check run at a time, 5 second timeout each, at most 8 in parallel. Demo mode opens no connection.
+- The path is validated (starts with `/`, printable ASCII, no `//`), the port is 1 to 65535.
+
+## Sites visited (AdGuard Home query log)
+
+- Off unless `ADGUARD_URL` is set (or demo mode); while off, the route answers 404 and the menu hides it.
+- Read-only: one `GET /control/querylog?limit=5000` per page load, 10 s timeout, no redirects followed,
+  answer capped at 30 MB. `ADGUARD_URL` must be a private or loopback IPv4 address without path or credentials.
+- The AdGuard Home password lives only in `.env`; it is excluded from the settings' printed form, never logged
+  and never sent to the browser. Errors shown are fixed messages.
+- Nothing is stored in Sentinel. The log is untrusted: entries are type-checked, names must be valid DNS
+  names, and everything is shown as plain text.
+- No traffic capture or interception: devices that do not use AdGuard Home for DNS simply do not appear.
+
 ## Process execution
 
 - Nmap is started with `subprocess` and an **argument list**, never `shell=True`.
