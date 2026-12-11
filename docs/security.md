@@ -80,6 +80,18 @@ Off unless `ENABLE_PORT_DISCOVERY=true`; while off, its API routes answer 404 an
   hostname and OS version. It starts no process and accepts no input.
 - Nothing is written to the database or logs. Adapter and CPU names are shown as plain text.
 
+## Family accounts and roles
+
+- Two roles: admin and family member (`users.is_admin`). Users from `scripts/create_user.py` and every user
+  that existed before migration 0004 are admins.
+- Every network, device, service, sites-visited, system and account endpoint requires an admin
+  (`deps.admin_user` / `deps.csrf_admin`, HTTP 403 otherwise). Members can only use `/api/auth/*`.
+  The role is read from the database on every request, so a change applies at once.
+- Account changes (`/api/users`) need an admin plus the CSRF token. An admin cannot disable, demote or reset
+  their own account there, so the last admin cannot lock themselves out.
+- Disabling an account or resetting its password revokes all of that user's sessions. Accounts are disabled,
+  never deleted. Password hashes are never returned by the API.
+
 ## Process execution
 
 - Nmap is started with `subprocess` and an **argument list**, never `shell=True`.

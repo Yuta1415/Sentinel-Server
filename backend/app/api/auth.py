@@ -1,5 +1,5 @@
-"""Login, logout, current user. There is no registration endpoint: users are created with
-scripts/create_user.py on the PC itself."""
+"""Login, logout, current user. There is no self-registration: the first admin is created with
+scripts/create_user.py on the PC itself, family members by an admin on the Family page (api/users.py)."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlmodel import Session
@@ -35,7 +35,7 @@ def login(body: LoginRequest, request: Request, response: Response, db: Session 
         max_age=int(auth.SESSION_LIFETIME.total_seconds()),
         httponly=True, samesite="lax", secure=request.url.scheme == "https", path="/",
     )
-    return LoginResponse(username=user.username, csrf_token=auth.csrf_token_for(secret, token))
+    return LoginResponse(username=user.username, is_admin=user.is_admin, csrf_token=auth.csrf_token_for(secret, token))
 
 
 @router.post("/logout", status_code=204)
@@ -71,5 +71,5 @@ def change_password(body: ChangePasswordRequest, request: Request, user: User = 
 def me(request: Request, user: User = Depends(current_user)):
     """Who is logged in, plus the CSRF token for this session (the frontend keeps it in memory)."""
     secret = request.app.state.settings.session_secret
-    return LoginResponse(username=user.username,
+    return LoginResponse(username=user.username, is_admin=user.is_admin,
                          csrf_token=auth.csrf_token_for(secret, request.cookies[auth.SESSION_COOKIE]))

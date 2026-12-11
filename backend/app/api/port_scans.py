@@ -7,7 +7,7 @@ the device's latest observed IP, Nmap's top 100 TCP ports, fixed arguments (see 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlmodel import Session, select
 
-from app.api.deps import csrf_user, current_user, get_db
+from app.api.deps import admin_user, csrf_admin, get_db
 from app.api.devices import _device_detail, _get_device
 from app.api.schemas import DeviceDetail, OpenPortOut, PortScanOut, PortScanPermission
 from app.database.engine import utcnow
@@ -30,7 +30,7 @@ def _port_scan_out(db: Session, port_scan: PortScan) -> PortScanOut:
 
 
 @router.post("/{device_id}/port-scan-permission", response_model=DeviceDetail)
-def set_permission(device_id: int, body: PortScanPermission, _user: User = Depends(csrf_user),
+def set_permission(device_id: int, body: PortScanPermission, _user: User = Depends(csrf_admin),
                    db: Session = Depends(get_db)):
     device: Device = _get_device(db, device_id)
     if body.allowed:
@@ -49,7 +49,7 @@ def set_permission(device_id: int, body: PortScanPermission, _user: User = Depen
 
 
 @router.post("/{device_id}/port-scans", response_model=PortScanOut, status_code=202)
-def start_port_scan(device_id: int, request: Request, _user: User = Depends(csrf_user),
+def start_port_scan(device_id: int, request: Request, _user: User = Depends(csrf_admin),
                     db: Session = Depends(get_db)):
     try:
         port_scan = request.app.state.scan_manager.start_port_scan(device_id)
@@ -64,7 +64,7 @@ def start_port_scan(device_id: int, request: Request, _user: User = Depends(csrf
 
 
 @router.get("/{device_id}/port-scans", response_model=list[PortScanOut])
-def list_port_scans(device_id: int, limit: int = Query(20, ge=1, le=100), _user: User = Depends(current_user),
+def list_port_scans(device_id: int, limit: int = Query(20, ge=1, le=100), _user: User = Depends(admin_user),
                     db: Session = Depends(get_db)):
     _get_device(db, device_id)
     scans = db.exec(select(PortScan).where(PortScan.device_id == device_id)

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from app.api.deps import current_user, get_db
+from app.api.deps import admin_user, get_db
 from app.database.models import Device, Observation, Scan, ScanStatus, User
 from app.scanner.runner import find_nmap
 from app.services import server_metrics
@@ -85,7 +85,7 @@ class ResourcesOut(BaseModel):
 
 
 @router.get("/resources", response_model=ResourcesOut)
-def resources(request: Request, _user: User = Depends(current_user)):
+def resources(request: Request, _user: User = Depends(admin_user)):
     """Real metrics of this PC, read now. The Server overview page polls this while it is open."""
     data = server_metrics.snapshot()
     boot = data.pop("boot_time")
@@ -94,7 +94,7 @@ def resources(request: Request, _user: User = Depends(current_user)):
 
 
 @router.get("", response_model=SystemOut)
-def system_status(request: Request, _user: User = Depends(current_user), db: Session = Depends(get_db)):
+def system_status(request: Request, _user: User = Depends(admin_user), db: Session = Depends(get_db)):
     settings = request.app.state.settings
     db_file = Path(request.app.state.engine.url.database)
     last = db.exec(select(Scan).where(Scan.status == ScanStatus.done).order_by(Scan.id.desc())).first()

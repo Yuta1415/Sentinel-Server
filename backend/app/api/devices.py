@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from app.api.deps import csrf_user, current_user, get_db
+from app.api.deps import admin_user, csrf_admin, get_db
 from app.api.schemas import DeviceDetail, DeviceOut, DeviceUpdate, EventOut, ObservationOut
 from app.database.engine import utcnow
 from app.database.models import Device, Event, EventType, Observation, User
@@ -30,7 +30,7 @@ def _device_out(device: Device, latest: Observation | None, now) -> dict:
 
 
 @router.get("/devices", response_model=list[DeviceOut])
-def list_devices(_user: User = Depends(current_user), db: Session = Depends(get_db)):
+def list_devices(_user: User = Depends(admin_user), db: Session = Depends(get_db)):
     latest_ids = select(func.max(Observation.id)).where(Observation.device_id.is_not(None)).group_by(
         Observation.device_id)
     latest = {o.device_id: o for o in db.exec(select(Observation).where(Observation.id.in_(latest_ids)))}
@@ -58,12 +58,12 @@ def _device_detail(db: Session, device: Device) -> DeviceDetail:
 
 
 @router.get("/devices/{device_id}", response_model=DeviceDetail)
-def get_device(device_id: int, _user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_device(device_id: int, _user: User = Depends(admin_user), db: Session = Depends(get_db)):
     return _device_detail(db, _get_device(db, device_id))
 
 
 @router.patch("/devices/{device_id}", response_model=DeviceDetail)
-def update_device(device_id: int, body: DeviceUpdate, _user: User = Depends(csrf_user),
+def update_device(device_id: int, body: DeviceUpdate, _user: User = Depends(csrf_admin),
                   db: Session = Depends(get_db)):
     device = _get_device(db, device_id)
     changes = body.model_dump(exclude_unset=True)  # only fields the client actually sent
@@ -86,7 +86,7 @@ def update_device(device_id: int, body: DeviceUpdate, _user: User = Depends(csrf
 
 @router.get("/events", response_model=list[EventOut])
 def list_events(unacknowledged: bool = False, limit: int = Query(100, ge=1, le=500),
-                _user: User = Depends(current_user), db: Session = Depends(get_db)):
+                _user: User = Depends(admin_user), db: Session = Depends(get_db)):
     query = select(Event).order_by(Event.id.desc()).limit(limit)
     if unacknowledged:
         query = query.where(Event.acknowledged.is_(False))
@@ -94,7 +94,7 @@ def list_events(unacknowledged: bool = False, limit: int = Query(100, ge=1, le=5
 
 
 @router.post("/events/{event_id}/acknowledge", response_model=EventOut)
-def acknowledge_event(event_id: int, _user: User = Depends(csrf_user), db: Session = Depends(get_db)):
+def acknowledge_event(event_id: int, _user: User = Depends(csrf_admin), db: Session = Depends(get_db)):
     event = db.get(Event, event_id)
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found.")

@@ -29,7 +29,31 @@ class ChangePasswordRequest(StrictRequest):
 
 class LoginResponse(BaseModel):
     username: str
+    is_admin: bool
     csrf_token: str
+
+
+class UserCreate(StrictRequest):
+    username: str = Field(min_length=3, max_length=50)
+    password: str = Field(min_length=1, max_length=1024)
+    is_admin: bool = False
+
+
+class UserUpdate(StrictRequest):
+    is_active: bool | None = None
+    is_admin: bool | None = None
+
+
+class PasswordReset(StrictRequest):
+    new_password: str = Field(min_length=1, max_length=1024)
+
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    is_admin: bool
+    is_active: bool
+    created_at: datetime
 
 
 class ScanRequest(StrictRequest):

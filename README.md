@@ -33,6 +33,8 @@ press **Scan Network**, and stops when you stop it or the PC sleeps or shuts dow
   check on demand whether they answer. Suggestions come from port discovery results.
 - **This PC**: live processor, memory, drive and network adapter readings of the Windows host, and how long
   the PC and Sentinel have been running. Read only while the page is open; nothing is stored.
+- **Family**: admins add family members, reset forgotten passwords and disable accounts. Members see
+  only their own home page; network monitoring stays admin-only.
 - **Settings**: change your password, see whether Nmap, Npcap and Administrator rights are in place (the usual
   reason for missing MAC addresses), and when the last backup was made. Backups: `python scripts\backup_db.py`.
 - **Optional sites visited** (`ADGUARD_URL`): which site names each device looked up most, read from the

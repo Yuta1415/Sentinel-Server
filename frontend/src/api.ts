@@ -15,7 +15,8 @@ export const DEVICE_TYPES = [
 ] as const;
 export type DeviceType = (typeof DEVICE_TYPES)[number];
 
-export interface LoginResponse { username: string; csrf_token: string }
+export interface LoginResponse { username: string; is_admin: boolean; csrf_token: string }
+export interface UserOut { id: number; username: string; is_admin: boolean; is_active: boolean; created_at: string }
 export interface NetworkOut { network: string; interface: string }
 export interface ScanOut {
   id: number; subnet: string; profile: string; status: ScanStatus;
@@ -145,6 +146,12 @@ export const api = {
     request<DeviceDetail>("POST", `/api/devices/${id}/port-scan-permission`, { allowed, confirm_owner: confirmOwner }),
   dnsInsights: () => request<DnsInsightsOut>("GET", "/api/dns-insights"),
   resources: () => request<ResourcesOut>("GET", "/api/system/resources"),
+  users: () => request<UserOut[]>("GET", "/api/users"),
+  addUser: (username: string, password: string, is_admin: boolean) =>
+    request<UserOut>("POST", "/api/users", { username, password, is_admin }),
+  updateUser: (id: number, changes: { is_active?: boolean; is_admin?: boolean }) =>
+    request<UserOut>("PATCH", `/api/users/${id}`, changes),
+  resetPassword: (id: number, new_password: string) => request<void>("POST", `/api/users/${id}/password`, { new_password }),
   system: () => request<SystemOut>("GET", "/api/system"),
   changePassword: (current_password: string, new_password: string) =>
     request<void>("POST", "/api/auth/change-password", { current_password, new_password }),

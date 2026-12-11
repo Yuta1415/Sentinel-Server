@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlmodel import Session
 
-from app.api.deps import current_user, get_db
+from app.api.deps import admin_user, get_db
 from app.api.services import latest_ips
 from app.database.models import User
 from app.services import dns_insights
@@ -36,7 +36,7 @@ class DnsInsightsOut(BaseModel):
 
 
 @router.get("", response_model=DnsInsightsOut)
-def sites_visited(request: Request, _user: User = Depends(current_user), db: Session = Depends(get_db)):
+def sites_visited(request: Request, _user: User = Depends(admin_user), db: Session = Depends(get_db)):
     settings = request.app.state.settings
     if not settings.dns_insights_enabled:
         raise HTTPException(status_code=404, detail="Not found")
