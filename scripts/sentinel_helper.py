@@ -3,6 +3,9 @@
     python scripts\\sentinel_helper.py check         -> checks Python and packages, reads .env through the
                                                        app's own settings loader, prints non-secret
                                                        settings as JSON (never SESSION_SECRET)
+    python scripts\\sentinel_helper.py health URL  -> exit 0 if URL/api/health answers "ok". For https the
+                                                       certificate must be the one in data\\tls (verified,
+                                                       never skipped)
     python scripts\\sentinel_helper.py interrupt PID  -> sends Ctrl+C to the console of process PID, so the
                                                        server shuts down gracefully (like pressing Ctrl+C)
 
@@ -44,10 +47,30 @@ def check() -> int:
         "port": settings.port,
         "allow_lan_access": settings.allow_lan_access,
         "mock_mode": settings.mock_mode,
+        "https": settings.https,
+        "url": settings.base_url,
         "enable_port_discovery": settings.enable_port_discovery,
         "frontend_built": (REPO_ROOT / "frontend" / "dist" / "index.html").is_file(),
     }))
     return 0
+
+
+def health(url: str, tls_dir: Path = REPO_ROOT / "data" / "tls", timeout: float = 10) -> int:
+    """Ask the running server for /api/health. HTTPS is verified against our own certificate, so a wrong
+    or outdated certificate (for example after the PC's address changed) is reported, not ignored."""
+    import ssl
+    import urllib.request
+
+    context = ssl.create_default_context(cafile=str(tls_dir / "cert.pem")) if url.startswith("https://") else None
+    try:
+        with urllib.request.urlopen(f"{url}/api/health", timeout=timeout, context=context) as response:
+            ok = json.loads(response.read(10_000)).get("status") == "ok"
+    except (OSError, ValueError) as exc:
+        # urllib wraps TLS errors in URLError; the certificate problem is in .reason.
+        if isinstance(getattr(exc, "reason", exc), ssl.SSLCertVerificationError):
+            print("The HTTPS certificate does not match this address. Make a new one: .\\scripts\\make_certificate.ps1")
+        return 1
+    return 0 if ok else 1
 
 
 def interrupt(pid: int) -> int:
@@ -72,6 +95,8 @@ def interrupt(pid: int) -> int:
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "check":
         sys.exit(check())
+    if len(sys.argv) == 3 and sys.argv[1] == "health" and sys.argv[2].startswith(("http://", "https://")):
+        sys.exit(health(sys.argv[2]))
     if len(sys.argv) == 3 and sys.argv[1] == "interrupt" and sys.argv[2].isdigit():
         sys.exit(interrupt(int(sys.argv[2])))
     print(__doc__)

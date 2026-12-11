@@ -122,9 +122,16 @@ Off unless `ENABLE_PORT_DISCOVERY=true`; while off, its API routes answer 404 an
 - Default bind address **127.0.0.1**: only this PC can reach the app.
 - `HOST=0.0.0.0` is refused. A LAN address requires `ALLOW_LAN_ACCESS=true` and must be private.
 - The app never changes Windows Firewall or router settings. LAN access needs a firewall rule you create
-  yourself, limited to the Private profile and the local subnet ([setup.md](setup.md#lan-access-optional-off-by-default)).
-- **Never expose the app to the internet** and never forward a router port to it. It has no HTTPS in v1; on a
-  LAN the login travels unencrypted, so use LAN access only on a home network you trust.
+  yourself, limited to the Private profile and the local subnet ([setup.md](setup.md#phone-access-at-home-optional-off-by-default)).
+- LAN access requires `HTTPS=true`: logins, cookies and files are encrypted on the Wi-Fi. The session cookie
+  gets the `Secure` flag over HTTPS.
+- The certificate is self-signed, made on this PC by `scripts/make_certificate.ps1` with built-in Windows
+  tools (RSA 2048, SHA-256, 2 years, only this PC's private LAN address, 127.0.0.1 and localhost). It is only
+  briefly in the user's certificate store and is never installed as trusted. The key stays in `data/tls`
+  (git-ignored). Phones show a one-time warning; users can compare the printed SHA-256 fingerprint.
+- `start.ps1` and `status.ps1` check the server's health against that certificate; they never turn
+  certificate checking off.
+- **Never expose the app to the internet** and never forward a router port to it.
 - No CORS: the API is same-origin only.
 
 ## Web security

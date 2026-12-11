@@ -54,7 +54,8 @@ this value or commit `.env` (it is in `.gitignore`). The other settings:
 |---|---|---|
 | `HOST` | `127.0.0.1` | Address the server listens on. `127.0.0.1` = this PC only (recommended). |
 | `PORT` | `8000` | Port of the dashboard. |
-| `ALLOW_LAN_ACCESS` | `false` | Must be `true` to listen on a LAN address (see LAN access below). |
+| `ALLOW_LAN_ACCESS` | `false` | Must be `true` to listen on a LAN address (see Phone access below). |
+| `HTTPS` | `false` | `true` = encrypted connections with the certificate from `make_certificate.ps1`. Required for LAN access. |
 | `SCAN_COOLDOWN_SECONDS` | `60` | Minimum time between two scans. |
 | `SCAN_TIMEOUT_SECONDS` | `300` | A scan running longer than this is stopped. |
 | `ENABLE_API_DOCS` | `false` | Development only: interactive API docs at `/docs`. |
@@ -62,8 +63,8 @@ this value or commit `.env` (it is in `.gitignore`). The other settings:
 | `ADGUARD_URL`, `ADGUARD_USERNAME`, `ADGUARD_PASSWORD` | empty | Optional Sites visited page from your AdGuard Home ([sites-visited.md](sites-visited.md)). |
 | `ENABLE_PORT_DISCOVERY` | `false` | `true` = optional port discovery of devices you authorize (see below). |
 
-The app refuses to start with a missing or weak secret, `HOST=0.0.0.0`, or a LAN address without
-`ALLOW_LAN_ACCESS=true`.
+The app refuses to start with a missing or weak secret, `HOST=0.0.0.0`, a LAN address without
+`ALLOW_LAN_ACCESS=true`, LAN access without `HTTPS=true`, or `HTTPS=true` without a usable certificate.
 
 ## 5. Database, user and web interface
 
@@ -127,28 +128,34 @@ It never probes services, checks for vulnerabilities or tries logins. Some cheap
 to port scans, and some routers log them as attacks; only scan devices you know. Results are deleted by
 `purge_observations.py` after 90 days.
 
-## LAN access (optional, off by default)
+## Phone access at home (optional, off by default)
 
-The recommended v1 setup is local only (`http://127.0.0.1:8000`). To open the dashboard from a phone on the
-**same home network**:
+The default is this PC only (`http://127.0.0.1:8000`). To let the family use Sentinel from phones and laptops
+on the **same home Wi-Fi**, Sentinel needs this PC's LAN address and HTTPS, so passwords and files are
+encrypted on the Wi-Fi. LAN access without HTTPS is refused.
 
 1. **Find this PC's LAN address:** `Get-NetIPAddress -AddressFamily IPv4 -InterfaceAlias "Wi-Fi"` (or
-   `"Ethernet"`). Example: `192.168.100.25`. Give the PC a fixed address (a DHCP reservation in your router), or
-   the app will not start when the address changes.
-2. **Change the bind address** in `.env`:
+   `"Ethernet"`). Example: `192.168.100.25`.
+2. **Make the HTTPS certificate** (built-in Windows tools, no install):
+   ```powershell
+   .\scripts\make_certificate.ps1 -IpAddress 192.168.100.25
+   ```
+   It saves `data\tls\cert.pem` and `data\tls\key.pem` and prints the certificate's SHA-256 fingerprint.
+   Never share `key.pem`.
+3. **Change `.env`** and restart:
    ```
    HOST=192.168.100.25
    ALLOW_LAN_ACCESS=true
+   HTTPS=true
    ```
-   Then `.\scripts\stop.ps1; .\scripts\start.ps1`. The app now listens on that address only, and
-   `http://127.0.0.1:8000` no longer works on this PC; use the LAN URL there too. `ENABLE_API_DOCS` must be
-   `false` with LAN access.
-3. **Make sure Windows treats your home network as Private** (never do this on public Wi-Fi):
+   `.\scripts\stop.ps1; .\scripts\start.ps1`. The app now listens on that address only, so on this PC use
+   `https://192.168.100.25:8000` too. `ENABLE_API_DOCS` must be `false` with LAN access.
+4. **Make sure Windows treats your home network as Private** (never do this on public Wi-Fi):
    ```powershell
    Get-NetConnectionProfile
    Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private   # Administrator PowerShell
    ```
-4. **Allow the port in Windows Firewall yourself** (Administrator PowerShell). The rule applies only to the
+5. **Allow the port in Windows Firewall yourself** (Administrator PowerShell). The rule applies only to the
    **Private** profile and only to devices on the **local subnet**:
    ```powershell
    New-NetFirewallRule -DisplayName "Home Network Sentinel (LAN)" -Direction Inbound -Action Allow `
@@ -157,15 +164,26 @@ The recommended v1 setup is local only (`http://127.0.0.1:8000`). To open the da
    Check it: `Get-NetFirewallRule -DisplayName "Home Network Sentinel (LAN)" | Get-NetFirewallAddressFilter`.
    Remove it when you no longer need it:
    `Remove-NetFirewallRule -DisplayName "Home Network Sentinel (LAN)"`.
+   If Windows shows an "Allow access" pop-up for Python when Sentinel starts, choose **Private networks** only.
    The app never changes firewall settings itself.
-5. **On the phone**, connect to the same Wi-Fi (not a guest network) and open `http://192.168.100.25:8000`.
+6. **On each phone**, connect to the same Wi-Fi (not a guest network) and open `https://192.168.100.25:8000`
+   (with **https**). The first time, the browser warns that the connection is not private, because the
+   certificate was made by your PC and not by a public authority. That is expected for this certificate only:
+   - Android (Chrome): **Advanced**, then **Proceed to 192.168.100.25 (unsafe)**.
+   - iPhone (Safari): **Show Details**, then **visit this website**, then **Visit Website**.
+   - To be sure it is your PC, compare the fingerprint in the browser's certificate details with the one
+     `make_certificate.ps1` printed. If you ever see this warning for a different fingerprint, do not continue.
+7. Add the page to the home screen (browser menu, **Add to Home screen**) so it opens like an app.
 
 Notes:
-- The connection is plain HTTP. On your home Wi-Fi the login and session cookie travel unencrypted, so only do
-  this on a network you trust. There is no HTTPS in v1.
+- **When this PC's address changes** (routers sometimes hand out a new one), Sentinel will not start. Set the
+  new `HOST` in `.env`, run `make_certificate.ps1` again for it, restart, and accept the warning once more on
+  each phone. A fixed address for the PC avoids this (a "DHCP reservation" in the router, if you ever want it).
+- The PC must be on and awake, with Sentinel started, for the family to use it.
 - **Never** set up port forwarding on your router for this app, and never expose it to the internet.
 - Guest networks and "AP/client isolation" block access from phones; that is expected.
-- To go back to local only: `HOST=127.0.0.1`, `ALLOW_LAN_ACCESS=false`, restart, and remove the firewall rule.
+- To go back to this PC only: `HOST=127.0.0.1`, `ALLOW_LAN_ACCESS=false` (HTTPS may stay on), restart, and
+  remove the firewall rule.
 
 ## Maintenance
 

@@ -1,14 +1,19 @@
 """Settings loading and startup refusal. Never reads the real .env file."""
 
+from pathlib import Path
+
 import pytest
 
 from app.config import ConfigError, load_settings, read_env_file
+
+# A throwaway certificate made for the tests only (127.0.0.1 and 192.168.1.20); its key protects nothing.
+TEST_TLS = Path(__file__).parent / "fixtures" / "tls"
 
 GOOD_SECRET = "kR3v9Qx2LmN8pT4wZ7yB1cD6fH0jA5sE-uG_iO"
 
 
 def load(**env):
-    return load_settings(environ={"SESSION_SECRET": GOOD_SECRET, **env}, env_file=None)
+    return load_settings(environ={"SESSION_SECRET": GOOD_SECRET, **env}, env_file=None, tls_dir=TEST_TLS)
 
 
 def test_defaults():
@@ -44,13 +49,30 @@ def test_api_docs_off_by_default_and_never_with_lan():
     assert load().enable_api_docs is False
     assert load(ENABLE_API_DOCS="true").enable_api_docs is True
     with pytest.raises(ConfigError, match="ENABLE_API_DOCS"):
-        load(ENABLE_API_DOCS="true", HOST="192.168.1.20", ALLOW_LAN_ACCESS="true")
+        load(ENABLE_API_DOCS="true", HOST="192.168.1.20", ALLOW_LAN_ACCESS="true", HTTPS="true")
 
 
 def test_lan_access_needs_explicit_flag():
-    s = load(HOST="192.168.1.20", ALLOW_LAN_ACCESS="true")
+    s = load(HOST="192.168.1.20", ALLOW_LAN_ACCESS="true", HTTPS="true")
     assert s.allowed_hosts == ["127.0.0.1", "localhost", "192.168.1.20"]
-    assert "http://192.168.1.20:8000" in s.allowed_origins
+    assert "https://192.168.1.20:8000" in s.allowed_origins
+    assert s.base_url == "https://192.168.1.20:8000"
+
+
+def test_lan_access_requires_https():
+    with pytest.raises(ConfigError, match="LAN access needs HTTPS"):
+        load(HOST="192.168.1.20", ALLOW_LAN_ACCESS="true")
+
+
+def test_https_needs_a_usable_certificate(tmp_path):
+    with pytest.raises(ConfigError, match="make_certificate"):
+        load_settings(environ={"SESSION_SECRET": GOOD_SECRET, "HTTPS": "true"}, env_file=None, tls_dir=tmp_path)
+    (tmp_path / "cert.pem").write_text((TEST_TLS / "cert.pem").read_text())
+    (tmp_path / "key.pem").write_text("-----BEGIN PRIVATE KEY-----\nnot a key\n-----END PRIVATE KEY-----\n")
+    with pytest.raises(ConfigError, match="cannot be used"):
+        load_settings(environ={"SESSION_SECRET": GOOD_SECRET, "HTTPS": "true"}, env_file=None, tls_dir=tmp_path)
+    assert load(HTTPS="true").base_url == "https://127.0.0.1:8000"
+    assert load().base_url == "http://127.0.0.1:8000"
 
 
 def test_env_file_is_read_and_real_environment_wins(tmp_path):
