@@ -365,3 +365,39 @@ def test_unexpected_error_returns_generic_500(app, user):
     assert response.status_code == 500
     assert response.json() == {"detail": "Internal server error."}
     assert "secret" not in response.text and "Traceback" not in response.text
+
+
+# ---------------------------------------------------------------- built frontend
+
+@pytest.fixture
+def frontend_client(db_path, fake_scanner, tmp_path):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>HNS</title>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    (tmp_path / "secret.txt").write_text("outside dist", encoding="utf-8")
+    app = create_app(settings_for_tests(), db_path=db_path, log_file=None, frontend_dist=dist)
+    with TestClient(app, base_url=BASE) as client:
+        yield client
+
+
+def test_frontend_is_served_with_security_headers(frontend_client):
+    page = frontend_client.get("/")
+    assert page.status_code == 200 and "<title>HNS</title>" in page.text
+    assert "frame-ancestors 'none'" in page.headers["Content-Security-Policy"]
+    assert frontend_client.get("/assets/app.js").status_code == 200
+    assert frontend_client.get("/some/client/path").text == page.text  # SPA fallback
+
+
+def test_api_routes_win_and_unknown_api_paths_are_json_404(frontend_client):
+    assert frontend_client.get("/api/health").json() == {"status": "ok"}
+    for path in ("/api/nope", "/api", "/api/devices/1/whatever"):
+        response = frontend_client.get(path)
+        assert response.status_code == 404, path
+        assert response.headers["content-type"].startswith("application/json")
+    assert frontend_client.get("/api/devices").status_code == 401  # real route, not the HTML page
+
+
+def test_frontend_fallback_blocks_path_traversal(frontend_client):
+    for path in ("/../secret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"):
+        assert "outside dist" not in frontend_client.get(path).text

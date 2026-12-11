@@ -8,7 +8,7 @@ There is no background service and no cloud. The app only scans private IPv4 net
 
 ## Status
 
-Steps 1-4 done: environment checker, discovery engine, database, and the FastAPI backend with login. The web UI is not built yet.
+Steps 1-5 done: environment checker, discovery engine, database, FastAPI backend with login, and the web UI.
 
 ## Requirements
 
@@ -40,6 +40,7 @@ Copy-Item .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(48))"   # paste the output as SESSION_SECRET in .env
 alembic upgrade head
 python scripts\create_user.py                                   # there is no sign-up page
+cd frontend; npm ci; npm run build; cd ..                       # builds frontend\dist, served by the backend
 cd backend
 python -m app                                                   # http://127.0.0.1:8000, Ctrl+C to stop
 ```
@@ -48,11 +49,16 @@ The app refuses to start with a missing or weak `SESSION_SECRET`, or a non-local
 For development with auto-reload, from the repository root:
 `uvicorn app.main:app --app-dir backend --no-proxy-headers --reload`
 
+Frontend development with hot reload: keep the backend running on port 8000, then in a second terminal
+`cd frontend; npm run dev` and open http://127.0.0.1:5173 (it forwards `/api` to the backend).
+Rebuild with `npm run build` when done; the backend serves `frontend\dist` on http://127.0.0.1:8000.
+
 ## Tests
 
 ```powershell
 python -m pytest backend\tests
 python -m ruff check backend scripts
+cd frontend; npm run build; npm audit; cd ..
 ```
 
 ## Layout
