@@ -9,9 +9,7 @@ from app.config import ConfigError, load_settings
 from app.factory import FRONTEND_DIST, create_app
 
 try:
-    settings = load_settings()
+    app = create_app(load_settings(), frontend_dist=FRONTEND_DIST)
 except ConfigError as exc:
     # A clear one-line message instead of a long traceback.
     raise SystemExit(f"Configuration error: {exc}") from None
-
-app = create_app(settings, frontend_dist=FRONTEND_DIST)

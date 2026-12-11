@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { api, type DeviceOut } from "../api";
-import { DeviceStatusBadge, Empty, ErrorBox, formatDate, inputClass, Loading, MacCell, PageHeader } from "../components/ui";
+import {
+  DeviceStatusBadge, Empty, ErrorBox, formatDate, inputClass, Loading, MacCell, PageHeader, RandomizedMacNote,
+} from "../components/ui";
 
 type SortKey = "ip" | "mac" | "hostname" | "vendor" | "label" | "status" | "first_seen" | "last_seen";
 
@@ -62,6 +64,7 @@ export default function Devices() {
         One row per MAC address. Hosts seen without a MAC address are not identified and appear only in scan
         history. A device that was not found in a scan is not necessarily offline.
       </p>
+      {devices.data?.some((d) => d.mac_randomized) && <div className="mb-4 max-w-3xl"><RandomizedMacNote /></div>}
       <div className="mb-4 max-w-sm">
         <label htmlFor="device-search" className="mb-1 block text-sm font-medium">Search</label>
         <input id="device-search" type="search" className={inputClass} placeholder="IP, MAC, hostname, vendor or label"

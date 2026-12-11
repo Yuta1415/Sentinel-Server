@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import { buttonClass, Loading } from "./components/ui";
+import { buttonClass, DemoBanner, Loading } from "./components/ui";
 import Dashboard from "./pages/Dashboard";
 import DeviceDetailPage from "./pages/DeviceDetail";
 import Devices from "./pages/Devices";
@@ -43,6 +43,8 @@ export default function App() {
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
+  const health = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: Infinity });
+  const demo = health.data?.demo ? <DemoBanner /> : null;
   const logout = useMutation({
     mutationFn: api.logout,
     onSettled: () => {
@@ -63,7 +65,7 @@ export default function App() {
       </main>
     );
   }
-  if (!me.data) return <Login />;
+  if (!me.data) return <>{demo}<Login /></>;
 
   const page = route[0] ?? "";
   let content;
@@ -75,6 +77,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
+      {demo}
       {/* A button, not href="#main": the hash is used for page routes. */}
       <button type="button" onClick={() => document.getElementById("main")?.focus()}
               className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:px-3 focus:py-2">

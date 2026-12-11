@@ -41,3 +41,21 @@ The database allows only one event of each type per device per scan, and a scan'
 - Each SQLAlchemy transaction is a real SQLite `BEGIN IMMEDIATE` transaction. Recording a scan is all or nothing.
 - Timestamps are stored as UTC.
 - Schema changes go through Alembic migrations in `backend/migrations/`.
+
+## New device review
+
+A device seen for the first time gets one `new_device` event, once per MAC address, not on every scan.
+The dashboard lists devices with an open `new_device` event that are not marked as known.
+"Mark as known" sets `is_known` and closes that event in the same transaction. "Leave unrecognized"
+only closes the event; the device stays not known. Unrecognized never means malicious.
+
+Randomized (private) MAC addresses are normal. They create the same ordinary `new_device` event as any
+other new MAC, never a special or higher-priority alert. A phone that rotates its private MAC will appear
+as a new device after each rotation.
+
+## Retention
+
+`scripts/purge_observations.py` deletes observations older than 90 days in one write transaction and
+reports the count. Devices, labels, events and scans are kept. After a purge, a device that returns after
+more than 90 days is no longer recognized as "returned" on that subnet, because its older observations
+are gone; it keeps its identity, label and history of events.

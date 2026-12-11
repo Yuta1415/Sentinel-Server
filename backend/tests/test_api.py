@@ -85,7 +85,7 @@ def wait_for_scan(app):
 
 def test_health_and_security_headers(client):
     response = client.get("/api/health")
-    assert response.status_code == 200 and response.json() == {"status": "ok"}
+    assert response.status_code == 200 and response.json() == {"status": "ok", "demo": False}
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "DENY"
     assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
@@ -390,7 +390,7 @@ def test_frontend_is_served_with_security_headers(frontend_client):
 
 
 def test_api_routes_win_and_unknown_api_paths_are_json_404(frontend_client):
-    assert frontend_client.get("/api/health").json() == {"status": "ok"}
+    assert frontend_client.get("/api/health").json()["status"] == "ok"
     for path in ("/api/nope", "/api", "/api/devices/1/whatever"):
         response = frontend_client.get(path)
         assert response.status_code == 404, path
@@ -401,3 +401,30 @@ def test_api_routes_win_and_unknown_api_paths_are_json_404(frontend_client):
 def test_frontend_fallback_blocks_path_traversal(frontend_client):
     for path in ("/../secret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"):
         assert "outside dist" not in frontend_client.get(path).text
+
+
+# ---------------------------------------------------------------- new device review
+
+def test_marking_known_resolves_the_new_device_alert(client, csrf, fake_scanner, app):
+    fake_scanner["result"] = [found("192.168.50.1", "00:1A:2B:3C:4D:5E"), found("192.168.50.2", "00:1A:2B:3C:4D:60")]
+    assert client.post("/api/scans", json={"network": "192.168.50.0/24", "profile": "quick"},
+                       headers=csrf).status_code == 202
+    wait_for_scan(app)
+    first, second = sorted(client.get("/api/devices").json(), key=lambda d: d["id"])
+
+    client.patch(f"/api/devices/{first['id']}", json={"label": "Router"}, headers=csrf)
+    assert len(client.get("/api/events?unacknowledged=true").json()) == 2  # a label alone changes nothing
+
+    client.patch(f"/api/devices/{first['id']}", json={"is_known": True}, headers=csrf)
+    open_events = client.get("/api/events?unacknowledged=true").json()
+    assert [e["device_id"] for e in open_events] == [second["id"]]  # the other device is still to review
+
+
+def test_cooldown_is_zero_once_it_has_passed(app):
+    manager = app.state.scan_manager
+    with Session(app.state.engine) as s:
+        s.add(Scan(subnet="192.168.50.0/24", profile="quick", status=ScanStatus.done,
+                   started_at=utcnow() - manager.cooldown - timedelta(milliseconds=300)))
+        s.commit()
+        assert manager._cooldown_remaining(s, utcnow()) == 0  # was 1 before the fix
+        assert manager._cooldown_remaining(s, utcnow() - timedelta(seconds=10)) == 10

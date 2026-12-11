@@ -13,8 +13,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api import auth, devices, scans
-from app.config import REPO_ROOT, Settings
-from app.database.engine import create_db_engine
+from app.config import REPO_ROOT, ConfigError, Settings
+from app.database.engine import DEFAULT_DB_PATH, DEMO_DB_PATH, create_db_engine, migrate_to_head
 from app.services.auth import LoginRateLimiter
 from app.services.scan_manager import ScanManager
 
@@ -55,8 +55,17 @@ def setup_logging(log_file: Path | None) -> None:
 def create_app(settings: Settings, db_path: Path | None = None, log_file: Path | None = LOG_FILE,
                frontend_dist: Path | None = None) -> FastAPI:
     setup_logging(log_file)
+    if settings.mock_mode:
+        # Synthetic results live in their own database and can never mix with real history.
+        if db_path is None:
+            db_path = DEMO_DB_PATH
+            migrate_to_head(db_path)
+        if Path(db_path).resolve() == DEFAULT_DB_PATH.resolve():
+            raise ConfigError("SENTINEL_MOCK=1 must not use the real database data/sentinel.db.")
+        logger.warning("Mock scan mode: synthetic demo data in %s, Nmap is never started", db_path)
     engine = create_db_engine(db_path)
-    manager = ScanManager(engine, settings.scan_timeout_seconds, settings.scan_cooldown_seconds)
+    manager = ScanManager(engine, settings.scan_timeout_seconds, settings.scan_cooldown_seconds,
+                          mock_mode=settings.mock_mode)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -119,7 +128,7 @@ def create_app(settings: Settings, db_path: Path | None = None, log_file: Path |
 
     @app.get("/api/health", tags=["health"])
     def health():
-        return {"status": "ok"}
+        return {"status": "ok", "demo": settings.mock_mode}
 
     app.include_router(auth.router)
     app.include_router(scans.router)

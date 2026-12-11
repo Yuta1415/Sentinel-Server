@@ -86,7 +86,10 @@ function remember(r: LoginResponse): LoginResponse {
   return r;
 }
 
+export interface Health { status: string; demo: boolean }
+
 export const api = {
+  health: () => request<Health>("GET", "/api/health"),
   login: (username: string, password: string) =>
     request<LoginResponse>("POST", "/api/auth/login", { username, password }).then(remember),
   me: () => request<LoginResponse>("GET", "/api/auth/me").then(remember),

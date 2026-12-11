@@ -7,17 +7,16 @@ from app.api.deps import csrf_user, current_user, get_db
 from app.api.schemas import NetworkOut, ObservationOut, ScanDetail, ScanOut, ScanRequest
 from app.database.models import Observation, Scan, User
 from app.scanner.subnet import InterfaceDetectionError, InvalidNetworkError, candidate_networks
-from app.services import scan_manager
 from app.services.scan_manager import ScanBusyError, ScanCooldownError
 
 router = APIRouter(prefix="/api", tags=["scans"])
 
 
 @router.get("/networks", response_model=list[NetworkOut])
-def networks(_user: User = Depends(current_user)):
+def networks(request: Request, _user: User = Depends(current_user)):
     """Candidate home networks detected on this PC. Suggestions only; nothing is scanned."""
     try:
-        interfaces = scan_manager.detect_interfaces()
+        interfaces = request.app.state.scan_manager.interfaces()
     except InterfaceDetectionError:
         raise HTTPException(status_code=503, detail="Could not read this PC's network adapters.") from None
     result = []

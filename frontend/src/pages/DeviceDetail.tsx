@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 import { api, ApiError, DEVICE_TYPES, type DeviceDetail, type DeviceType } from "../api";
 import {
   buttonClass, deviceName, DeviceStatusBadge, Empty, ErrorBox, EVENT_LABELS, formatDate, inputClass, Loading, MacCell,
-  PageHeader,
+  PageHeader, RandomizedMacNote,
 } from "../components/ui";
 
 const LABEL_MAX = 100;
@@ -105,10 +105,7 @@ export default function DeviceDetailPage({ id }: { id: number }) {
             <div><dt className="text-slate-500">Last seen</dt><dd>{formatDate(d.last_seen)}</dd></div>
           </dl>
           {d.mac_randomized && (
-            <p className="mt-4 rounded-md bg-violet-50 p-3 text-sm text-violet-900">
-              This is a private (randomized) MAC address, which modern phones and laptops use for privacy. It is normal.
-              The same physical device may appear under a different private address on other days.
-            </p>
+            <div className="mt-4"><RandomizedMacNote /></div>
           )}
         </section>
 

@@ -7,7 +7,7 @@ from sqlmodel import Session, select
 from app.api.deps import csrf_user, current_user, get_db
 from app.api.schemas import DeviceDetail, DeviceOut, DeviceUpdate, EventOut, ObservationOut
 from app.database.engine import utcnow
-from app.database.models import Device, Event, Observation, User
+from app.database.models import Device, Event, EventType, Observation, User
 from app.scanner.parser import is_locally_administered
 from app.services.device_status import device_status
 
@@ -69,6 +69,12 @@ def update_device(device_id: int, body: DeviceUpdate, _user: User = Depends(csrf
         raise HTTPException(status_code=422, detail="is_known must be true or false.")
     for field, value in changes.items():  # fields are limited to the DeviceUpdate allowlist
         setattr(device, field, value)
+    if changes.get("is_known"):
+        # Marked as known: its open "new device" alert is resolved in the same transaction.
+        for event in db.exec(select(Event).where(Event.device_id == device.id, Event.type == EventType.new_device,
+                                                 Event.acknowledged.is_(False))):
+            event.acknowledged = True
+            db.add(event)
     device.updated_at = utcnow()
     db.add(device)
     db.commit()
