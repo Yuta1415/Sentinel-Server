@@ -7,8 +7,9 @@ missing, invalid, or unsafe (weak secret, LAN binding without ALLOW_LAN_ACCESS=t
 import ipaddress
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = REPO_ROOT / ".env"
@@ -32,6 +33,14 @@ class Settings:
     enable_api_docs: bool = False  # development only: /docs and /openapi.json
     mock_mode: bool = False  # SENTINEL_MOCK=1: synthetic devices, separate demo database, no Nmap
     enable_port_discovery: bool = False  # optional port discovery of authorized devices; off by default
+    # Optional "Sites visited" page: read-only access to your AdGuard Home query log. Off while unset.
+    adguard_url: str | None = None
+    adguard_username: str = ""
+    adguard_password: str = field(default="", repr=False)  # never printed or logged
+
+    @property
+    def dns_insights_enabled(self) -> bool:
+        return self.mock_mode or self.adguard_url is not None
 
     @property
     def allowed_hosts(self) -> list[str]:
@@ -93,6 +102,22 @@ def check_secret(secret: str) -> None:
             "and put it in .env as SESSION_SECRET=...")
 
 
+def check_adguard_url(raw: str) -> str:
+    """http(s)://IP[:port] of AdGuard Home on this PC or a private address. No names, paths or credentials."""
+    parts = urlsplit(raw)
+    try:
+        ip = ipaddress.ip_address(parts.hostname or "")
+        port = parts.port
+    except ValueError:
+        ip = port = None
+    if (parts.scheme not in ("http", "https") or ip is None or ip.version != 4
+            or not (ip.is_loopback or ip.is_private) or parts.username or parts.password
+            or parts.path not in ("", "/") or parts.query or parts.fragment):
+        raise ConfigError(f"ADGUARD_URL must look like http://127.0.0.1:3000 or http://192.168.1.5:3000 "
+                          f"(a private IPv4 address, no path), got {raw!r}.")
+    return f"{parts.scheme}://{ip}" + (f":{port}" if port else "")
+
+
 def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | None = ENV_FILE) -> Settings:
     values = read_env_file(env_file) if env_file else {}
     values.update(os.environ if environ is None else environ)
@@ -117,6 +142,7 @@ def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | Non
 
     secret = values.get("SESSION_SECRET", "")
     check_secret(secret)
+    adguard_url = values.get("ADGUARD_URL", "").strip()
 
     return Settings(
         host=host,
@@ -128,4 +154,7 @@ def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | Non
         enable_api_docs=enable_docs,
         mock_mode=_bool(values, "SENTINEL_MOCK", False),
         enable_port_discovery=_bool(values, "ENABLE_PORT_DISCOVERY", False),
+        adguard_url=check_adguard_url(adguard_url) if adguard_url else None,
+        adguard_username=values.get("ADGUARD_USERNAME", ""),
+        adguard_password=values.get("ADGUARD_PASSWORD", ""),
     )

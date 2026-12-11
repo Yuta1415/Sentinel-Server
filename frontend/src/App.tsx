@@ -9,6 +9,7 @@ import Events from "./pages/Events";
 import Login from "./pages/Login";
 import Scans from "./pages/Scans";
 import Services from "./pages/Services";
+import Sites from "./pages/Sites";
 
 // Hash routes (#/devices/12): no router dependency, and FastAPI only ever needs to serve index.html.
 function useRoute(): string[] {
@@ -25,10 +26,11 @@ function useRoute(): string[] {
   return parts;
 }
 
-const NAV = [
+const NAV: { href: string; page: string; label: string; needs?: "dns_insights" }[] = [
   { href: "#/", page: "", label: "Dashboard" },
   { href: "#/devices", page: "devices", label: "Devices" },
   { href: "#/services", page: "services", label: "Services" },
+  { href: "#/sites", page: "sites", label: "Sites visited", needs: "dns_insights" },
   { href: "#/events", page: "events", label: "Events" },
   { href: "#/scans", page: "scans", label: "Scan history" },
 ];
@@ -76,6 +78,7 @@ export default function App() {
   else if (page === "events") content = <Events />;
   else if (page === "scans") content = <Scans />;
   else if (page === "services") content = <Services />;
+  else if (page === "sites" && health.data?.dns_insights) content = <Sites />;
   else content = <Dashboard />;
 
   return (
@@ -91,7 +94,7 @@ export default function App() {
           <span className="font-semibold text-sky-800">Home Network Sentinel</span>
           <nav aria-label="Main" className="order-3 w-full sm:order-none sm:w-auto">
             <ul className="flex flex-wrap gap-1">
-              {NAV.map((item) => {
+              {NAV.filter((item) => !item.needs || health.data?.[item.needs]).map((item) => {
                 const current = item.page === page;
                 return (
                   <li key={item.href}>

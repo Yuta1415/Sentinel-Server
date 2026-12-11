@@ -87,7 +87,10 @@ function remember(r: LoginResponse): LoginResponse {
   return r;
 }
 
-export interface Health { status: string; demo: boolean; port_discovery: boolean }
+export interface Health { status: string; demo: boolean; port_discovery: boolean; dns_insights: boolean }
+export interface SiteOut { site: string; count: number; last_seen: string | null }
+export interface DnsClientOut { client_ip: string; client_name: string; device_id: number | null; queries: number; sites: SiteOut[] }
+export interface DnsInsightsOut { source: string; entries: number; oldest: string | null; clients: DnsClientOut[] }
 export interface OpenPortOut { port: number; service: string | null }
 export interface PortScanOut {
   id: number; device_id: number; ip: string; status: ScanStatus; started_at: string | null;
@@ -123,6 +126,7 @@ export const api = {
   acknowledgeEvent: (id: number) => request<EventOut>("POST", `/api/events/${id}/acknowledge`),
   setPortScanPermission: (id: number, allowed: boolean, confirmOwner: boolean) =>
     request<DeviceDetail>("POST", `/api/devices/${id}/port-scan-permission`, { allowed, confirm_owner: confirmOwner }),
+  dnsInsights: () => request<DnsInsightsOut>("GET", "/api/dns-insights"),
   services: () => request<ServiceOut[]>("GET", "/api/services"),
   addService: (body: ServiceCreate) => request<ServiceOut>("POST", "/api/services", body),
   deleteService: (id: number) => request<void>("DELETE", `/api/services/${id}`),

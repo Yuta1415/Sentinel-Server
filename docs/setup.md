@@ -59,6 +59,7 @@ this value or commit `.env` (it is in `.gitignore`). The other settings:
 | `SCAN_TIMEOUT_SECONDS` | `300` | A scan running longer than this is stopped. |
 | `ENABLE_API_DOCS` | `false` | Development only: interactive API docs at `/docs`. |
 | `SENTINEL_MOCK` | `0` | `1` = demo mode with synthetic devices (see below). |
+| `ADGUARD_URL`, `ADGUARD_USERNAME`, `ADGUARD_PASSWORD` | empty | Optional Sites visited page from your AdGuard Home ([sites-visited.md](sites-visited.md)). |
 | `ENABLE_PORT_DISCOVERY` | `false` | `true` = optional port discovery of devices you authorize (see below). |
 
 The app refuses to start with a missing or weak secret, `HOST=0.0.0.0`, or a LAN address without
