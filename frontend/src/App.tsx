@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import { BellIcon, DevicesIcon, GlobeIcon, HistoryIcon, HomeIcon, RouterIcon, ServicesIcon, SettingsIcon } from "./components/icons";
+import { BellIcon, ChipIcon, DevicesIcon, GlobeIcon, HistoryIcon, HomeIcon, RouterIcon, ServicesIcon, SettingsIcon } from "./components/icons";
 import { buttonClass, DemoBanner, Loading } from "./components/ui";
 import Dashboard from "./pages/Dashboard";
 import DeviceDetailPage from "./pages/DeviceDetail";
@@ -9,6 +9,7 @@ import Devices from "./pages/Devices";
 import Events from "./pages/Events";
 import Login from "./pages/Login";
 import Scans from "./pages/Scans";
+import Server from "./pages/Server";
 import Services from "./pages/Services";
 import SettingsPage from "./pages/Settings";
 import Sites from "./pages/Sites";
@@ -30,6 +31,7 @@ function useRoute(): string[] {
 
 const NAV: { href: string; page: string; label: string; icon: typeof HomeIcon; needs?: "dns_insights" }[] = [
   { href: "#/", page: "", label: "Home", icon: HomeIcon },
+  { href: "#/server", page: "server", label: "This PC", icon: ChipIcon },
   { href: "#/devices", page: "devices", label: "Devices", icon: DevicesIcon },
   { href: "#/services", page: "services", label: "Services", icon: ServicesIcon },
   { href: "#/sites", page: "sites", label: "Sites visited", icon: GlobeIcon, needs: "dns_insights" },
@@ -81,6 +83,7 @@ export default function App() {
   else if (page === "events") content = <Events />;
   else if (page === "scans") content = <Scans />;
   else if (page === "services") content = <Services />;
+  else if (page === "server") content = <Server />;
   else if (page === "settings") content = <SettingsPage />;
   else if (page === "sites" && health.data?.dns_insights) content = <Sites />;
   else content = <Dashboard />;

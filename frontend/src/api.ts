@@ -112,6 +112,17 @@ export interface SystemOut {
   database_mb: number; last_backup_at: string | null; last_scan_hosts: number | null; last_scan_hosts_with_mac: number | null;
 }
 
+export interface DiskOut { mountpoint: string; filesystem: string; total: number; used: number; free: number; percent: number; removable: boolean }
+export interface InterfaceOut {
+  name: string; ipv4: string[]; speed_mbps: number | null; bytes_received: number; bytes_sent: number;
+  receive_rate: number | null; send_rate: number | null;
+}
+export interface ResourcesOut {
+  hostname: string; os: string; local_ip: string | null; cpu_model: string; cpu_cores: number | null; cpu_threads: number | null;
+  cpu_percent: number; memory_total: number; memory_used: number; memory_available: number; memory_percent: number;
+  disks: DiskOut[]; interfaces: InterfaceOut[]; booted_at: string; app_started_at: string;
+}
+
 export const api = {
   health: () => request<Health>("GET", "/api/health"),
   login: (username: string, password: string) =>
@@ -133,6 +144,7 @@ export const api = {
   setPortScanPermission: (id: number, allowed: boolean, confirmOwner: boolean) =>
     request<DeviceDetail>("POST", `/api/devices/${id}/port-scan-permission`, { allowed, confirm_owner: confirmOwner }),
   dnsInsights: () => request<DnsInsightsOut>("GET", "/api/dns-insights"),
+  resources: () => request<ResourcesOut>("GET", "/api/system/resources"),
   system: () => request<SystemOut>("GET", "/api/system"),
   changePassword: (current_password: string, new_password: string) =>
     request<void>("POST", "/api/auth/change-password", { current_password, new_password }),

@@ -74,6 +74,12 @@ Off unless `ENABLE_PORT_DISCOVERY=true`; while off, its API routes answer 404 an
   git. A restore refuses while the PID file shows Sentinel running, verifies the file (`integrity_check` and the
   expected tables), asks for confirmation, and saves the current database first.
 
+## This PC readings
+
+- `GET /api/system/resources` requires login and only reads: psutil counters, the CPU name from the registry,
+  hostname and OS version. It starts no process and accepts no input.
+- Nothing is written to the database or logs. Adapter and CPU names are shown as plain text.
+
 ## Process execution
 
 - Nmap is started with `subprocess` and an **argument list**, never `shell=True`.

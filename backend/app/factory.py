@@ -14,7 +14,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api import auth, devices, dns_insights, port_scans, scans, services, system
 from app.config import REPO_ROOT, ConfigError, Settings
-from app.database.engine import DEFAULT_DB_PATH, DEMO_DB_PATH, create_db_engine, migrate_to_head
+from app.database.engine import DEFAULT_DB_PATH, DEMO_DB_PATH, create_db_engine, migrate_to_head, utcnow
+from app.services import server_metrics
 from app.services.auth import LoginRateLimiter
 from app.services.scan_manager import ScanManager
 
@@ -85,6 +86,8 @@ def create_app(settings: Settings, db_path: Path | None = None, log_file: Path |
     app.state.engine = engine
     app.state.scan_manager = manager
     app.state.login_limiter = LoginRateLimiter(limit=5, window=60)
+    app.state.started_at = utcnow()
+    server_metrics.start_cpu_measurement()
 
     @app.middleware("http")
     async def origin_check_and_headers(request: Request, call_next):

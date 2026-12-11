@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError, type Profile } from "../api";
 import {
   buttonClass, deviceName, Empty, ErrorBox, EVENT_LABELS, formatDate, inputClass, Loading, Panel,
-  ServiceStatusBadge, timeAgo,
+  ServiceStatusBadge, timeAgo, formatBytes, formatDuration, UsageBar,
 } from "../components/ui";
 import NewDeviceReview, { reviewItems } from "../components/NewDeviceReview";
 import { useScans } from "../hooks";
@@ -109,6 +109,40 @@ function ScanPanel({ running }: { running: boolean }) {
   );
 }
 
+/** CPU, memory and main drive of this PC, refreshed every 5 seconds while the Home page is open. */
+function ThisPc() {
+  const resources = useQuery({ queryKey: ["resources"], queryFn: api.resources, refetchInterval: 5000 });
+  const r = resources.data;
+  const drive = r?.disks.find((d) => d.mountpoint.toUpperCase().startsWith("C:")) ?? r?.disks[0];
+  return (
+    <Panel id="pc-heading" title={r ? `This PC: ${r.hostname}` : "This PC"}
+           action={<a href="#/server" className="text-sm font-medium text-brand-700 underline-offset-2 hover:underline">Details</a>}>
+      {resources.isPending ? <Loading what="readings" /> : resources.isError ? <ErrorBox error={resources.error} onRetry={() => resources.refetch()} /> : r && (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <p className="flex justify-between text-sm"><span className="text-slate-600">Processor</span><span className="font-semibold">{Math.round(r.cpu_percent)} %</span></p>
+            <div className="mt-2"><UsageBar percent={r.cpu_percent} label="Processor in use" /></div>
+          </div>
+          <div>
+            <p className="flex justify-between text-sm"><span className="text-slate-600">Memory</span><span className="font-semibold">{Math.round(r.memory_percent)} %</span></p>
+            <div className="mt-2"><UsageBar percent={r.memory_percent} label="Memory in use" /></div>
+          </div>
+          {drive && (
+            <div>
+              <p className="flex justify-between gap-2 text-sm"><span className="text-slate-600">Drive {drive.mountpoint}</span><span className="font-semibold">{formatBytes(drive.free)} free</span></p>
+              <div className="mt-2"><UsageBar percent={drive.percent} label={`Drive ${drive.mountpoint} used`} /></div>
+            </div>
+          )}
+          <div className="text-sm">
+            <p className="text-slate-600">Running for</p>
+            <p className="font-semibold">{formatDuration(r.booted_at)}{r.local_ip ? `, at ${r.local_ip}` : ""}</p>
+          </div>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 export default function Dashboard() {
   const scans = useScans(10);
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices });
@@ -171,6 +205,7 @@ export default function Dashboard() {
       )}
 
       <div className="space-y-6">
+        <ThisPc />
         <Panel id="review-heading" title="New devices to review">
           {review ? <NewDeviceReview items={review} /> : !(devices.isError || events.isError) && <Loading what="new devices" />}
         </Panel>

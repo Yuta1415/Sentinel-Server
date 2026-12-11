@@ -157,6 +157,37 @@ export function ServiceStatusBadge({ up }: { up: boolean | null }) {
   return up ? <Indicator led="on">Up</Indicator> : <Indicator led="down">Down</Indicator>;
 }
 
+const sizeUnits = ["B", "KB", "MB", "GB", "TB"];
+
+/** 1536 -> "1.5 KB" (binary units, like Windows Explorer). */
+export function formatBytes(bytes: number): string {
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < sizeUnits.length - 1) { value /= 1024; unit += 1; }
+  return `${value >= 100 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${sizeUnits[unit]}`;
+}
+
+/** Time since an ISO date as "3 d 4 h", "2 h 15 min" or "5 min". */
+export function formatDuration(since: string, now = Date.now()): string {
+  const minutes = Math.max(0, Math.floor((now - new Date(since).getTime()) / 60000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  if (days > 0) return `${days} d ${hours} h`;
+  if (hours > 0) return `${hours} h ${minutes % 60} min`;
+  return `${minutes} min`;
+}
+
+/** A usage bar that turns amber above 75 % and red above 90 %. The number is always shown as text too. */
+export function UsageBar({ percent, label }: { percent: number; label: string }) {
+  const color = percent >= 90 ? "bg-led-down" : percent >= 75 ? "bg-led-mid" : "bg-brand-500";
+  return (
+    <div className="h-2 overflow-hidden rounded-full bg-fog" role="meter" aria-label={label}
+         aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
+      <div className={`h-2 rounded-full ${color}`} style={{ width: `${Math.min(100, Math.max(1, percent))}%` }} />
+    </div>
+  );
+}
+
 export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={panelClass}>

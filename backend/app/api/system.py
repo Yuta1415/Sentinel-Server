@@ -4,7 +4,7 @@ addresses may be missing. Read-only; nothing here starts a process."""
 import ctypes
 import os
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Request
@@ -15,6 +15,7 @@ from sqlmodel import Session, select
 from app.api.deps import current_user, get_db
 from app.database.models import Device, Observation, Scan, ScanStatus, User
 from app.scanner.runner import find_nmap
+from app.services import server_metrics
 from app.services.backup import latest_backup
 
 router = APIRouter(prefix="/api/system", tags=["system"])
@@ -43,6 +44,53 @@ def _is_admin() -> bool:
         except (AttributeError, OSError):
             return False
     return os.geteuid() == 0
+
+
+class DiskOut(BaseModel):
+    mountpoint: str
+    filesystem: str
+    total: int
+    used: int
+    free: int
+    percent: float
+    removable: bool
+
+
+class InterfaceOut(BaseModel):
+    name: str
+    ipv4: list[str]
+    speed_mbps: int | None
+    bytes_received: int
+    bytes_sent: int
+    receive_rate: float | None
+    send_rate: float | None
+
+
+class ResourcesOut(BaseModel):
+    hostname: str
+    os: str
+    local_ip: str | None
+    cpu_model: str
+    cpu_cores: int | None
+    cpu_threads: int | None
+    cpu_percent: float
+    memory_total: int
+    memory_used: int
+    memory_available: int
+    memory_percent: float
+    disks: list[DiskOut]
+    interfaces: list[InterfaceOut]
+    booted_at: datetime
+    app_started_at: datetime
+
+
+@router.get("/resources", response_model=ResourcesOut)
+def resources(request: Request, _user: User = Depends(current_user)):
+    """Real metrics of this PC, read now. The Server overview page polls this while it is open."""
+    data = server_metrics.snapshot()
+    boot = data.pop("boot_time")
+    return ResourcesOut(**data, booted_at=datetime.fromtimestamp(boot, UTC),
+                        app_started_at=request.app.state.started_at)
 
 
 @router.get("", response_model=SystemOut)
