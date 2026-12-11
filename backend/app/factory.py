@@ -5,9 +5,10 @@ from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -20,6 +21,7 @@ from app.services.scan_manager import ScanManager
 logger = logging.getLogger("app")
 
 LOG_FILE = REPO_ROOT / "logs" / "sentinel.log"
+FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -50,7 +52,8 @@ def setup_logging(log_file: Path | None) -> None:
     logger.setLevel(logging.INFO)
 
 
-def create_app(settings: Settings, db_path: Path | None = None, log_file: Path | None = LOG_FILE) -> FastAPI:
+def create_app(settings: Settings, db_path: Path | None = None, log_file: Path | None = LOG_FILE,
+               frontend_dist: Path | None = None) -> FastAPI:
     setup_logging(log_file)
     engine = create_db_engine(db_path)
     manager = ScanManager(engine, settings.scan_timeout_seconds, settings.scan_cooldown_seconds)
@@ -121,4 +124,25 @@ def create_app(settings: Settings, db_path: Path | None = None, log_file: Path |
     app.include_router(auth.router)
     app.include_router(scans.router)
     app.include_router(devices.router)
+    # Registered after every API route, so the frontend fallback can never shadow one.
+    if frontend_dist is not None and (frontend_dist / "index.html").is_file():
+        serve_frontend(app, frontend_dist)
     return app
+
+
+def serve_frontend(app: FastAPI, dist: Path) -> None:
+    """Serve the built React app (npm run build) on the same origin as the API."""
+    dist = dist.resolve()
+    app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def frontend(path: str):
+        # Unknown API paths get a JSON 404, never the HTML page.
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found.")
+        file = (dist / path).resolve()
+        if path and file.is_file() and file.is_relative_to(dist):  # blocks ../ path traversal
+            return FileResponse(file)
+        # The app uses #/hash routes, so every other path is the single page. no-cache: always
+        # revalidate index.html so a rebuilt frontend is picked up; hashed assets can be cached.
+        return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})

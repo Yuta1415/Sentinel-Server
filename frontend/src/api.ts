@@ -1,0 +1,106 @@
+// Typed client for the backend API. Types mirror backend/app/api/schemas.py exactly.
+// Same origin: the session cookie (HttpOnly) is sent by the browser automatically.
+// The CSRF token is kept in memory only (never localStorage/sessionStorage) and is fetched
+// again from /api/auth/me after a page reload.
+
+export type ScanStatus = "queued" | "running" | "done" | "failed";
+export type EventType = "new_device" | "ip_changed" | "hostname_changed" | "device_returned";
+export type DeviceStatus = "Seen now" | "Seen recently" | "Not seen for a while";
+export type Profile = "quick" | "standard";
+
+// Same list and order as DEVICE_TYPES in backend/app/api/schemas.py.
+export const DEVICE_TYPES = [
+  "unknown", "router", "computer", "laptop", "phone", "tablet", "tv", "printer",
+  "camera", "smart_home", "game_console", "server", "other",
+] as const;
+export type DeviceType = (typeof DEVICE_TYPES)[number];
+
+export interface LoginResponse { username: string; csrf_token: string }
+export interface NetworkOut { network: string; interface: string }
+export interface ScanOut {
+  id: number; subnet: string; profile: string; status: ScanStatus;
+  started_at: string | null; finished_at: string | null; error: string | null;
+}
+export interface ObservationOut {
+  scan_id: number; ip: string; mac: string | null; hostname: string | null;
+  vendor: string | null; observed_at: string;
+}
+export interface ScanDetail extends ScanOut { observations: ObservationOut[] }
+export interface DeviceOut {
+  id: number; mac: string | null; mac_randomized: boolean | null; label: string | null;
+  device_type: string | null; is_known: boolean; first_seen: string; last_seen: string;
+  status: DeviceStatus; ip: string | null; hostname: string | null; vendor: string | null;
+}
+export interface EventOut {
+  id: number; device_id: number; scan_id: number; type: EventType; detail: string;
+  created_at: string; acknowledged: boolean;
+}
+export interface DeviceDetail extends DeviceOut { observations: ObservationOut[]; events: EventOut[] }
+export interface DeviceUpdate { label?: string | null; device_type?: DeviceType | null; is_known?: boolean }
+
+/** An error the backend returned. `message` is the backend's safe `detail` text. */
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public fieldErrors: { field: string; message: string }[] = [],
+    public retryAfter: number | null = null,
+  ) {
+    super(message);
+  }
+}
+
+let csrfToken: string | null = null;
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
+
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method, headers, credentials: "same-origin",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Cannot reach the server. Is it running?");
+  }
+
+  if (response.status === 204) return undefined as T;
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const retry = Number(response.headers.get("Retry-After"));
+    throw new ApiError(
+      response.status,
+      typeof data?.detail === "string" ? data.detail : `Request failed (${response.status}).`,
+      Array.isArray(data?.errors) ? data.errors : [],
+      Number.isFinite(retry) && retry > 0 ? retry : null,
+    );
+  }
+  return data as T;
+}
+
+function remember(r: LoginResponse): LoginResponse {
+  csrfToken = r.csrf_token;
+  return r;
+}
+
+export const api = {
+  login: (username: string, password: string) =>
+    request<LoginResponse>("POST", "/api/auth/login", { username, password }).then(remember),
+  me: () => request<LoginResponse>("GET", "/api/auth/me").then(remember),
+  logout: () => request<void>("POST", "/api/auth/logout").finally(() => { csrfToken = null; }),
+  networks: () => request<NetworkOut[]>("GET", "/api/networks"),
+  scans: (limit = 50) => request<ScanOut[]>("GET", `/api/scans?limit=${limit}`),
+  scan: (id: number) => request<ScanDetail>("GET", `/api/scans/${id}`),
+  startScan: (network: string, profile: Profile) =>
+    request<ScanOut>("POST", "/api/scans", { network, profile }),
+  devices: () => request<DeviceOut[]>("GET", "/api/devices"),
+  device: (id: number) => request<DeviceDetail>("GET", `/api/devices/${id}`),
+  updateDevice: (id: number, changes: DeviceUpdate) =>
+    request<DeviceDetail>("PATCH", `/api/devices/${id}`, changes),
+  events: (unacknowledged = false) =>
+    request<EventOut[]>("GET", `/api/events?limit=500${unacknowledged ? "&unacknowledged=true" : ""}`),
+  acknowledgeEvent: (id: number) => request<EventOut>("POST", `/api/events/${id}/acknowledge`),
+};
