@@ -83,7 +83,7 @@ export default function DeviceDetailPage({ id }: { id: number }) {
   if (device.isError) {
     return (
       <>
-        <a href="#/devices" className="text-sm text-sky-700 underline">← All devices</a>
+        <a href="#/devices" className="text-sm text-brand-700 underline">← All devices</a>
         <div className="mt-4"><ErrorBox error={device.error} onRetry={() => device.refetch()} /></div>
       </>
     );
@@ -92,17 +92,17 @@ export default function DeviceDetailPage({ id }: { id: number }) {
 
   return (
     <>
-      <a href="#/devices" className="text-sm text-sky-700 underline">← All devices</a>
+      <a href="#/devices" className="text-sm text-brand-700 underline">← All devices</a>
       <PageHeader title={deviceName(d)}><DeviceStatusBadge status={d.status} /></PageHeader>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <section aria-labelledby="facts" className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm lg:col-span-2">
+        <section aria-labelledby="facts" className="rounded-xl border border-line bg-white p-5 lg:col-span-2">
           <h2 id="facts" className="mb-3 text-lg font-semibold">Details</h2>
           <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
             <div><dt className="text-slate-500">MAC address</dt><dd><MacCell mac={d.mac} randomized={d.mac_randomized} /></dd></div>
-            <div><dt className="text-slate-500">Latest IP address</dt><dd className="font-mono text-xs">{d.ip ?? "—"}</dd></div>
-            <div><dt className="text-slate-500">Hostname</dt><dd className="break-words">{d.hostname ?? "—"}</dd></div>
-            <div><dt className="text-slate-500">Vendor</dt><dd className="break-words">{d.vendor ?? (d.mac_randomized ? "Not shown for private MACs" : "—")}</dd></div>
+            <div><dt className="text-slate-500">Latest IP address</dt><dd className="font-mono text-xs">{d.ip ?? "-"}</dd></div>
+            <div><dt className="text-slate-500">Hostname</dt><dd className="break-words">{d.hostname ?? "-"}</dd></div>
+            <div><dt className="text-slate-500">Vendor</dt><dd className="break-words">{d.vendor ?? (d.mac_randomized ? "Not shown for private MACs" : "-")}</dd></div>
             <div><dt className="text-slate-500">First seen</dt><dd>{formatDate(d.first_seen)}</dd></div>
             <div><dt className="text-slate-500">Last seen</dt><dd>{formatDate(d.last_seen)}</dd></div>
           </dl>
@@ -111,7 +111,7 @@ export default function DeviceDetailPage({ id }: { id: number }) {
           )}
         </section>
 
-        <section aria-labelledby="edit" className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <section aria-labelledby="edit" className="rounded-xl border border-line bg-white p-5">
           <h2 id="edit" className="mb-3 text-lg font-semibold">Edit</h2>
           <EditForm key={d.id} device={d} />
         </section>
@@ -120,9 +120,9 @@ export default function DeviceDetailPage({ id }: { id: number }) {
       <section aria-labelledby="history" className="mt-6">
         <h2 id="history" className="mb-3 text-lg font-semibold">Observation history</h2>
         {d.observations.length === 0 ? <Empty>No observations.</Empty> : (
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div className="relative overflow-x-auto rounded-xl border border-line bg-white">
             <table className="min-w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+              <thead className="bg-fog text-xs font-semibold text-slate-600">
                 <tr>
                   <th scope="col" className="px-3 py-2">Time</th>
                   <th scope="col" className="px-3 py-2">IP address</th>
@@ -135,7 +135,7 @@ export default function DeviceDetailPage({ id }: { id: number }) {
                   <tr key={`${o.scan_id}-${i}`}>
                     <td className="whitespace-nowrap px-3 py-2 text-xs">{formatDate(o.observed_at)}</td>
                     <td className="px-3 py-2 font-mono text-xs">{o.ip}</td>
-                    <td className="break-words px-3 py-2">{o.hostname ?? "—"}</td>
+                    <td className="break-words px-3 py-2">{o.hostname ?? "-"}</td>
                     <td className="px-3 py-2">#{o.scan_id}</td>
                   </tr>
                 ))}
@@ -146,7 +146,7 @@ export default function DeviceDetailPage({ id }: { id: number }) {
       </section>
 
       {health.data?.port_discovery && (
-        <section aria-labelledby="port-discovery" className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <section aria-labelledby="port-discovery" className="mt-6 rounded-xl border border-line bg-white p-5">
           <h2 id="port-discovery" className="mb-3 text-lg font-semibold">Port discovery</h2>
           <PortDiscovery device={d} />
         </section>
@@ -155,7 +155,7 @@ export default function DeviceDetailPage({ id }: { id: number }) {
       <section aria-labelledby="device-events" className="mt-6">
         <h2 id="device-events" className="mb-3 text-lg font-semibold">Events</h2>
         {d.events.length === 0 ? <Empty>No events for this device.</Empty> : (
-          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white shadow-sm">
+          <ul className="divide-y divide-slate-100 rounded-xl border border-line bg-white">
             {d.events.map((e) => (
               <li key={e.id} className="px-4 py-2 text-sm">
                 <span className="font-medium">{EVENT_LABELS[e.type]}</span>

@@ -5,24 +5,43 @@ import { ApiError, type DeviceOut, type DeviceStatus, type EventType, type ScanS
 
 export const buttonClass = {
   primary:
-    "inline-flex items-center justify-center gap-2 rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white " +
-    "hover:bg-sky-800 disabled:cursor-not-allowed disabled:bg-slate-400 min-h-10",
+    "inline-flex items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white " +
+    "shadow-sm hover:bg-brand-800 active:translate-y-px disabled:cursor-not-allowed disabled:bg-slate-400 min-h-10",
   secondary:
-    "inline-flex items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm " +
-    "font-medium text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 min-h-10",
+    "inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm " +
+    "font-medium text-ink hover:border-brand-300 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 min-h-10",
   small:
-    "inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm " +
-    "font-medium text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 min-h-9",
+    "inline-flex items-center justify-center rounded-md border border-line bg-white px-3 py-1.5 text-sm " +
+    "font-medium text-ink hover:border-brand-300 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50 min-h-9",
 };
 
 export const inputClass =
-  "block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm " +
-  "focus:border-sky-600 aria-[invalid=true]:border-red-600";
+  "block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink " +
+  "focus:border-brand-500 aria-[invalid=true]:border-red-600";
+
+/** The white surface every section sits on. */
+export const panelClass = "min-w-0 rounded-xl border border-line bg-white p-5";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function formatDate(value: string | null): string {
-  return value ? dateFormat.format(new Date(value)) : "—";
+  return value ? dateFormat.format(new Date(value)) : "-";
+}
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+
+/** "5 minutes ago", "yesterday". Falls back to the full date after a week. */
+export function timeAgo(value: string | null): string {
+  if (!value) return "-";
+  const seconds = (new Date(value).getTime() - Date.now()) / 1000;
+  const steps: [number, Intl.RelativeTimeFormatUnit][] = [[60, "second"], [3600, "minute"], [86400, "hour"], [604800, "day"]];
+  for (const [limit, unit] of steps) {
+    if (Math.abs(seconds) < limit) {
+      const size = unit === "second" ? 1 : unit === "minute" ? 60 : unit === "hour" ? 3600 : 86400;
+      return relative.format(Math.round(seconds / size), unit);
+    }
+  }
+  return formatDate(value);
 }
 
 export function deviceName(d: Pick<DeviceOut, "id" | "label" | "hostname" | "mac" | "ip">): string {
@@ -41,46 +60,55 @@ export const RANDOMIZED_MAC_NOTE =
   "This is normal behavior and does not automatically indicate a suspicious device.";
 
 export function RandomizedMacNote() {
-  return <p className="rounded-md bg-violet-50 p-3 text-sm text-violet-900">{RANDOMIZED_MAC_NOTE}</p>;
+  return <p className="rounded-lg border border-violet-200 bg-violet-50 p-3 text-sm text-violet-900">{RANDOMIZED_MAC_NOTE}</p>;
 }
 
 /** Shown on every page in mock mode (SENTINEL_MOCK=1), so demo data is never mistaken for real data. */
 export function DemoBanner() {
   return (
-    <div role="status" className="bg-amber-400 px-4 py-2 text-center text-sm font-bold text-amber-950">
-      DEMO DATA: synthetic devices from mock scan mode (SENTINEL_MOCK=1). No real network is scanned.
+    <div role="status" className="bg-amber-300 px-4 py-2 text-center text-sm font-semibold text-amber-950">
+      Demo data: synthetic devices from mock scan mode (SENTINEL_MOCK=1). No real network is scanned.
     </div>
   );
 }
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHeader({ title, description, children }: { title: string; description?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      {children}
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0 max-w-3xl">
+        <h1 className="text-3xl font-semibold tracking-tight text-ink">{title}</h1>
+        {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
+      </div>
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
   );
 }
 
-const statusColors: Record<DeviceStatus, string> = {
-  "Seen now": "bg-emerald-100 text-emerald-800",
-  "Seen recently": "bg-sky-100 text-sky-800",
-  "Not seen for a while": "bg-slate-200 text-slate-700",
+/** Indicator light plus text. The text always carries the meaning; the light only helps scanning. */
+export function Indicator({ led, children, pulse = false }: { led: "on" | "mid" | "off" | "down"; children: ReactNode; pulse?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium text-ink">
+      <span className={`led led-${led}${pulse ? " led-pulse" : ""}`} aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
+
+const statusLed: Record<DeviceStatus, "on" | "mid" | "off"> = {
+  "Seen now": "on",
+  "Seen recently": "mid",
+  "Not seen for a while": "off",
 };
 
 export function DeviceStatusBadge({ status }: { status: DeviceStatus }) {
-  return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${statusColors[status]}`}>{status}</span>;
+  return <Indicator led={statusLed[status]}>{status}</Indicator>;
 }
 
-const scanColors: Record<ScanStatus, string> = {
-  queued: "bg-slate-200 text-slate-700",
-  running: "bg-amber-100 text-amber-800",
-  done: "bg-emerald-100 text-emerald-800",
-  failed: "bg-red-100 text-red-800",
-};
+const scanLed: Record<ScanStatus, "on" | "mid" | "off" | "down"> = { queued: "off", running: "mid", done: "on", failed: "down" };
+const scanText: Record<ScanStatus, string> = { queued: "Queued", running: "Running", done: "Done", failed: "Failed" };
 
 export function ScanStatusBadge({ status }: { status: ScanStatus }) {
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium capitalize ${scanColors[status]}`}>{status}</span>;
+  return <Indicator led={scanLed[status]} pulse={status === "running"}>{scanText[status]}</Indicator>;
 }
 
 /** MAC address with the "private" or "missing" indicator. */
@@ -106,17 +134,17 @@ export function MacCell({ mac, randomized }: { mac: string | null; randomized: b
 }
 
 export function Loading({ what }: { what: string }) {
-  return <p role="status" aria-live="polite" className="py-8 text-center text-sm text-slate-500">Loading {what}…</p>;
+  return <p role="status" aria-live="polite" aria-busy="true" className="py-8 text-center text-sm text-slate-500">Loading {what}…</p>;
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-10 text-center text-sm text-slate-600">{children}</div>;
+  return <div className="rounded-xl border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-slate-600">{children}</div>;
 }
 
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const message = error instanceof ApiError ? error.message : "Something went wrong.";
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
       <span className="min-w-0 break-words">{message}</span>
       {onRetry && <button type="button" className={buttonClass.small} onClick={onRetry}>Try again</button>}
     </div>
@@ -125,16 +153,28 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
 
 /** Up / Down / Not checked for a home service. */
 export function ServiceStatusBadge({ up }: { up: boolean | null }) {
-  const [text, color] = up === null ? ["Not checked", "bg-slate-200 text-slate-700"]
-    : up ? ["Up", "bg-emerald-100 text-emerald-800"] : ["Down", "bg-red-100 text-red-800"];
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${color}`}>{text}</span>;
+  if (up === null) return <Indicator led="off">Not checked</Indicator>;
+  return up ? <Indicator led="on">Up</Indicator> : <Indicator led="down">Down</Indicator>;
 }
 
 export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="text-sm font-medium text-slate-500">{title}</h2>
+    <section className={panelClass}>
+      <h2 className="text-sm font-medium text-slate-600">{title}</h2>
       <div className="mt-2">{children}</div>
+    </section>
+  );
+}
+
+/** A titled section of a page. */
+export function Panel({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className={panelClass}>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 id={id} className="text-lg font-semibold text-ink">{title}</h2>
+        {action}
+      </div>
+      {children}
     </section>
   );
 }

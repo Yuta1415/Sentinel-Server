@@ -51,7 +51,7 @@ export default function PortDiscovery({ device }: { device: DeviceDetail }) {
           <span className="text-xs text-slate-500">Allowed since {formatDate(device.port_scan_authorized_at)}</span>
         </div>
       ) : (
-        <div className="space-y-3 rounded-md border border-slate-200 p-3">
+        <div className="space-y-3 rounded-lg border border-line p-3">
           <div className="flex items-start gap-2">
             <input id="confirm-owner" type="checkbox" className="mt-0.5 h-4 w-4" checked={confirmed}
                    onChange={(e) => setConfirmed(e.target.checked)} />
@@ -71,7 +71,7 @@ export default function PortDiscovery({ device }: { device: DeviceDetail }) {
       {scans.isPending ? <Loading what="port scans" /> : scans.isError ? (
         <ErrorBox error={scans.error} onRetry={() => scans.refetch()} />
       ) : scans.data.length === 0 ? <Empty>No port scans yet.</Empty> : (
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+        <ul className="divide-y divide-slate-100 rounded-lg border border-line">
           {scans.data.map((s) => (
             <li key={s.id} className="space-y-1 px-4 py-3">
               <p className="flex flex-wrap items-center gap-2">

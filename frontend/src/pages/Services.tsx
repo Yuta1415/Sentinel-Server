@@ -136,9 +136,9 @@ export default function Services() {
       ) : services.data.length === 0 ? (
         <Empty>No services yet. Add one below{suggestions.data?.length ? ", or pick a suggestion" : ""}.</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="relative overflow-x-auto rounded-xl border border-line bg-white">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+            <thead className="bg-fog text-xs font-semibold text-slate-600">
               <tr>
                 <th scope="col" className="px-3 py-2">Service</th>
                 <th scope="col" className="px-3 py-2">Runs on</th>
@@ -153,11 +153,11 @@ export default function Services() {
               {services.data.map((s) => (
                 <tr key={s.id}>
                   <td className="max-w-48 break-words px-3 py-2 font-medium">
-                    {s.url ? <a className="text-sky-700 underline" href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}
+                    {s.url ? <a className="text-brand-700 underline" href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}
                   </td>
                   <td className="max-w-48 break-words px-3 py-2">
                     {s.device_id === null ? "This PC"
-                      : <a className="text-sky-700 underline" href={`#/devices/${s.device_id}`}>{names.get(s.device_id) ?? `Device #${s.device_id}`}</a>}
+                      : <a className="text-brand-700 underline" href={`#/devices/${s.device_id}`}>{names.get(s.device_id) ?? `Device #${s.device_id}`}</a>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">
                     {s.address ? `${s.address}:${s.port}` : `?:${s.port}`} <span className="text-slate-500">{s.kind.toUpperCase()}</span>
@@ -181,7 +181,7 @@ export default function Services() {
       )}
 
       {suggestions.data && suggestions.data.length > 0 && (
-        <section aria-labelledby="suggestions" className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <section aria-labelledby="suggestions" className="mt-6 rounded-xl border border-line bg-white p-5">
           <h2 id="suggestions" className="mb-1 text-lg font-semibold">Suggestions from port discovery</h2>
           <p className="mb-3 text-sm text-slate-600">Open ports that usually belong to a home service. Nothing is added until you press Add.</p>
           {addSuggestion.isError && <div className="mb-3"><ErrorBox error={addSuggestion.error} /></div>}
@@ -200,7 +200,7 @@ export default function Services() {
         </section>
       )}
 
-      <section aria-labelledby="add-service" className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+      <section aria-labelledby="add-service" className="mt-6 rounded-xl border border-line bg-white p-5">
         <h2 id="add-service" className="mb-3 text-lg font-semibold">Add a service</h2>
         <AddServiceForm onAdded={refresh} />
       </section>

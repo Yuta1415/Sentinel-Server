@@ -44,7 +44,7 @@ export default function NewDeviceReview({ items }: { items: ReviewItem[] }) {
               return (
                 <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0">
-                    <a className="font-medium text-sky-700 underline" href={`#/devices/${device.id}`}>{name}</a>
+                    <a className="font-medium text-brand-700 underline" href={`#/devices/${device.id}`}>{name}</a>
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
                       <MacCell mac={device.mac} randomized={device.mac_randomized} />
                       {device.ip && <span className="font-mono text-xs">{device.ip}</span>}

@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, ApiError, type Profile } from "../api";
 import {
-  buttonClass, Card, deviceName, Empty, ErrorBox, EVENT_LABELS, formatDate, inputClass, Loading, PageHeader,
-  ScanStatusBadge,
+  buttonClass, deviceName, Empty, ErrorBox, EVENT_LABELS, formatDate, inputClass, Loading, Panel,
+  ServiceStatusBadge, timeAgo,
 } from "../components/ui";
 import NewDeviceReview, { reviewItems } from "../components/NewDeviceReview";
 import { useScans } from "../hooks";
@@ -62,7 +62,7 @@ function ScanPanel({ running }: { running: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         <div>
           <label htmlFor="network" className="mb-1 block text-sm font-medium">Network</label>
           <select id="network" className={inputClass} value={selected} disabled={disabled}
@@ -95,13 +95,13 @@ function ScanPanel({ running }: { running: boolean }) {
           </div>
         </div>
       ) : (
-        <button type="button" className={buttonClass.primary} onClick={() => setConfirming(true)} disabled={disabled}>
+        <button type="button" className={`${buttonClass.primary} w-full`} onClick={() => setConfirming(true)} disabled={disabled}>
           {running ? "Scan running…" : cooldown > 0 ? `Scan Network (wait ${cooldown} s)` : "Scan Network"}
         </button>
       )}
 
       <div aria-live="polite" className="text-sm">
-        {running && <p className="text-amber-800">A scan is running. Status updates every 2 seconds.</p>}
+        {running && <p className="flex items-center gap-2 text-amber-800"><span className="led led-mid led-pulse" aria-hidden="true" />Scanning. This updates every 2 seconds.</p>}
         {cooldown > 0 && <p className="text-slate-600">The next scan can start in {cooldown} seconds.</p>}
       </div>
       {showError && <ErrorBox error={start.error} />}
@@ -113,73 +113,101 @@ export default function Dashboard() {
   const scans = useScans(10);
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices });
   const events = useQuery({ queryKey: ["events", "unacknowledged"], queryFn: () => api.events(true) });
+  const services = useQuery({ queryKey: ["services"], queryFn: api.services });
 
   const lastScan = scans.data?.[0];
-  const seenNow = devices.data?.filter((d) => d.status === "Seen now").length;
+  const seenNow = devices.data?.filter((d) => d.status === "Seen now") ?? [];
   const review = devices.data && events.data ? reviewItems(devices.data, events.data) : undefined;
   const names = new Map(devices.data?.map((d) => [d.id, deviceName(d)]));
+  const servicesDown = services.data?.filter((s) => s.last_up === false).length ?? 0;
 
   return (
     <>
-      <PageHeader title="Dashboard" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card title="Devices seen now">
-          <p className="text-3xl font-semibold">{seenNow ?? "…"}</p>
-          <p className="text-xs text-slate-500">of {devices.data?.length ?? "…"} known MAC addresses</p>
-        </Card>
-        <Card title="Unacknowledged events">
-          <p className="text-3xl font-semibold">{events.data?.length ?? "…"}</p>
-          <a href="#/events" className="text-xs text-sky-700 underline">View events</a>
-        </Card>
-        <Card title="New devices to review">
-          <p className="text-3xl font-semibold">{review?.length ?? "…"}</p>
-          <a href="#review-heading" onClick={(e) => { e.preventDefault(); document.getElementById("review-heading")?.scrollIntoView(); }}
-             className="text-xs text-sky-700 underline">Review</a>
-        </Card>
-        <Card title="Last scan">
-          {scans.isPending ? <p className="text-sm text-slate-500">Loading…</p> : lastScan ? (
-            <div className="space-y-1 text-sm">
-              <ScanStatusBadge status={lastScan.status} />
-              <p>{lastScan.subnet} · {lastScan.profile}</p>
-              <p className="text-xs text-slate-500">Started {formatDate(lastScan.started_at)}</p>
-              {lastScan.finished_at && <p className="text-xs text-slate-500">Finished {formatDate(lastScan.finished_at)}</p>}
-              {lastScan.status === "failed" && lastScan.error && <p className="break-words text-xs text-red-700">{lastScan.error}</p>}
-            </div>
-          ) : <p className="text-sm text-slate-500">No scans yet.</p>}
-        </Card>
+      <div className="mb-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* The front panel: one light per device seen in the latest scan. */}
+        <section aria-labelledby="home-heading" className="min-w-0 rounded-2xl bg-night p-6 text-slate-200 sm:p-8">
+          <h1 id="home-heading" className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            {devices.isPending ? "Checking your network…"
+              : seenNow.length === 1 ? "1 device seen right now" : `${seenNow.length} devices seen right now`}
+          </h1>
+          <p className="mt-2 text-sm text-slate-400">
+            {scans.isPending ? "" : lastScan
+              ? `Last scan ${timeAgo(lastScan.started_at)} on ${lastScan.subnet}${lastScan.status === "failed" ? ", which failed" : ""}.`
+              : "No scan yet. Start one to see the devices on your network."}
+          </p>
+          {lastScan?.status === "failed" && lastScan.error && <p className="mt-1 break-words text-sm text-red-300">{lastScan.error}</p>}
+          {seenNow.length > 0 && (
+            <ul className="mt-6 flex flex-wrap gap-2" aria-label="Devices seen now">
+              {seenNow.slice(0, 18).map((d) => (
+                <li key={d.id}>
+                  <a href={`#/devices/${d.id}`}
+                     className="flex max-w-56 items-center gap-2 rounded-full bg-night-soft px-3 py-1.5 text-sm text-slate-100 hover:bg-brand-700">
+                    <span className="led led-on" aria-hidden="true" />
+                    <span className="truncate">{deviceName(d)}</span>
+                  </a>
+                </li>
+              ))}
+              {seenNow.length > 18 && (
+                <li><a href="#/devices" className="block rounded-full px-3 py-1.5 text-sm text-brand-200 underline">and {seenNow.length - 18} more</a></li>
+              )}
+            </ul>
+          )}
+          <dl className="mt-8 grid grid-cols-3 gap-4 border-t border-night-soft pt-5 text-sm">
+            <div><dt className="text-slate-400">Known devices</dt><dd className="mt-0.5 text-xl font-semibold text-white">{devices.data?.length ?? "-"}</dd></div>
+            <div><dt className="text-slate-400">To review</dt><dd className="mt-0.5 text-xl font-semibold text-white">{review?.length ?? "-"}</dd></div>
+            <div><dt className="text-slate-400">Services down</dt><dd className={`mt-0.5 text-xl font-semibold ${servicesDown ? "text-red-300" : "text-white"}`}>{services.data ? servicesDown : "-"}</dd></div>
+          </dl>
+        </section>
+
+        <Panel id="scan-heading" title="Scan your network">
+          <ScanPanel running={scans.running} />
+        </Panel>
       </div>
 
       {(scans.isError || devices.isError || events.isError) && (
-        <div className="mt-4">
+        <div className="mb-6">
           <ErrorBox error={scans.error ?? devices.error ?? events.error} onRetry={() => { scans.refetch(); devices.refetch(); events.refetch(); }} />
         </div>
       )}
 
-      <section aria-labelledby="review-heading" className="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-        <h2 id="review-heading" className="mb-2 text-lg font-semibold">New devices to review</h2>
-        {review ? <NewDeviceReview items={review} /> : !(devices.isError || events.isError) && <Loading what="new devices" />}
-      </section>
+      <div className="space-y-6">
+        <Panel id="review-heading" title="New devices to review">
+          {review ? <NewDeviceReview items={review} /> : !(devices.isError || events.isError) && <Loading what="new devices" />}
+        </Panel>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section aria-labelledby="scan-heading" className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 id="scan-heading" className="mb-4 text-lg font-semibold">Scan network</h2>
-          <ScanPanel running={scans.running} />
-        </section>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Panel id="services-heading" title="Home services"
+                 action={<a href="#/services" className="text-sm font-medium text-brand-700 underline-offset-2 hover:underline">Check now</a>}>
+            {services.isPending ? <Loading what="services" /> : services.isError ? <ErrorBox error={services.error} onRetry={() => services.refetch()} />
+              : services.data.length === 0 ? <Empty>No services yet. <a className="text-brand-700 underline" href="#/services">Add your router page or media server</a>.</Empty> : (
+                <ul className="divide-y divide-line">
+                  {services.data.slice(0, 6).map((s) => (
+                    <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                      <span className="min-w-0 truncate font-medium">{s.name}</span>
+                      <ServiceStatusBadge up={s.last_up} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+          </Panel>
 
-        <section aria-labelledby="events-heading" className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
-          <h2 id="events-heading" className="mb-4 text-lg font-semibold">Latest unacknowledged events</h2>
-          {events.isPending ? <Loading what="events" /> : events.data && events.data.length > 0 ? (
-            <ul className="divide-y divide-slate-100">
-              {events.data.slice(0, 6).map((e) => (
-                <li key={e.id} className="py-2 text-sm">
-                  <p className="font-medium">{EVENT_LABELS[e.type]} · <a className="text-sky-700 underline" href={`#/devices/${e.device_id}`}>{names.get(e.device_id) ?? `Device #${e.device_id}`}</a></p>
-                  <p className="break-words text-slate-600">{e.detail}</p>
-                  <p className="text-xs text-slate-500">{formatDate(e.created_at)}</p>
-                </li>
-              ))}
-            </ul>
-          ) : <Empty>No unacknowledged events.</Empty>}
-        </section>
+          <Panel id="events-heading" title="Recent activity"
+                 action={<a href="#/events" className="text-sm font-medium text-brand-700 underline-offset-2 hover:underline">See all</a>}>
+            {events.isPending ? <Loading what="activity" /> : events.data && events.data.length > 0 ? (
+              <ul className="divide-y divide-line">
+                {events.data.slice(0, 6).map((e) => (
+                  <li key={e.id} className="py-2.5 text-sm">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <p className="min-w-0 font-medium">{EVENT_LABELS[e.type]}: <a className="text-brand-700 underline" href={`#/devices/${e.device_id}`}>{names.get(e.device_id) ?? `Device #${e.device_id}`}</a></p>
+                      <span className="text-xs text-slate-500" title={formatDate(e.created_at)}>{timeAgo(e.created_at)}</span>
+                    </div>
+                    <p className="break-words text-slate-600">{e.detail}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : <Empty>Nothing new since you last looked.</Empty>}
+          </Panel>
+        </div>
       </div>
     </>
   );
