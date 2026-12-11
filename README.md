@@ -8,7 +8,7 @@ There is no background service and no cloud. The app only scans private IPv4 net
 
 ## Status
 
-Step 1: project skeleton and environment checker. The scanner, database, API and UI are not built yet.
+Steps 1-3 done: environment checker, network discovery engine, database and scan recording. The API and UI are not built yet.
 
 ## Requirements
 
@@ -25,6 +25,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r backend\requirements.txt
 python scripts\check_env.py
+alembic upgrade head          # creates or updates data\sentinel.db
 ```
 
 If activation is blocked by execution policy, run this once for your user:
@@ -44,10 +45,13 @@ python -m ruff check backend scripts
 ```
 backend/app/api/        HTTP routes
 backend/app/scanner/    Nmap runner and XML parsing
-backend/app/database/   models, sessions, migrations
-backend/app/services/   scan and device logic
+backend/app/database/   engine and tables
+backend/app/services/   scan recording and device status
+backend/migrations/     Alembic database migrations
 backend/tests/fixtures/ synthetic Nmap XML only, never real scans
 frontend/               React + Vite UI
 scripts/                environment check, start/stop
 docs/                   documentation
 ```
+
+How devices, statuses and events work: [docs/devices-and-scans.md](docs/devices-and-scans.md)
