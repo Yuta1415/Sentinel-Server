@@ -4,10 +4,10 @@
 
 . "$PSScriptRoot\common.ps1"
 
-function Show-Settings($bindHost, $port, $lan, $mock) {
+function Show-Settings($bindHost, $port, $url, $lan, $mock) {
     Write-Host ("  Bind address : {0}" -f $bindHost)
     Write-Host ("  Port         : {0}" -f $port)
-    Write-Host ("  Local URL    : http://{0}:{1}" -f $bindHost, $port)
+    Write-Host ("  URL          : {0}" -f $url)
     Write-Host ("  LAN access   : {0}" -f $(if ($lan) { "enabled (reachable from your network)" } else { "disabled (this PC only)" }))
     if ($mock) { Write-Host "  Mode         : DEMO (SENTINEL_MOCK=1, synthetic data)" }
 }
@@ -21,16 +21,12 @@ if ($state -eq "invalid") {
 if ($state) {
     $serverState = Get-OwnershipState $state.server
     if ($serverState -eq "ours") {
-        $url = "http://$($state.host):$($state.port)"
-        try {
-            $health = Invoke-RestMethod -Uri "$url/api/health" -TimeoutSec 5 -UseBasicParsing
-            $answering = ($health.status -eq "ok")
-        } catch {
-            $answering = $false
-        }
+        $url = if ($state.url) { $state.url } else { "http://$($state.host):$($state.port)" }
+        $null = & $VenvPython $Helper health $url
+        $answering = ($LASTEXITCODE -eq 0)
         Write-Host "Status: RUNNING" -ForegroundColor Green
         Write-Host ("  PID          : {0} (started {1})" -f $state.server.pid, ([datetime]$state.started_at).ToLocalTime())
-        Show-Settings $state.host $state.port $state.allow_lan_access $state.mock_mode
+        Show-Settings $state.host $state.port $url $state.allow_lan_access $state.mock_mode
         Write-Host ("  Answering    : {0}" -f $(if ($answering) { "yes" } else { "no (see logs\server.log)" }))
         exit 0
     }
@@ -50,7 +46,7 @@ if (Test-Path -LiteralPath $VenvPython) {
     if ($LASTEXITCODE -eq 0) {
         $settings = $output | ConvertFrom-Json
         Write-Host "Configured (used by the next start):"
-        Show-Settings $settings.host $settings.port $settings.allow_lan_access $settings.mock_mode
+        Show-Settings $settings.host $settings.port $settings.url $settings.allow_lan_access $settings.mock_mode
         $others = @(Get-PortListeners $settings.port)
         foreach ($l in $others) {
             Write-Host ("  Note: port {0} is used by another program, PID {1} {2}" -f $settings.port, $l.Pid, $l.Name) -ForegroundColor Yellow

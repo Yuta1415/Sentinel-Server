@@ -6,6 +6,7 @@ missing, invalid, or unsafe (weak secret, LAN binding without ALLOW_LAN_ACCESS=t
 
 import ipaddress
 import os
+import ssl
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,6 +14,8 @@ from urllib.parse import urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ENV_FILE = REPO_ROOT / ".env"
+# HTTPS certificate made by scripts\make_certificate.ps1 (data/ is git-ignored).
+TLS_DIR = REPO_ROOT / "data" / "tls"
 
 MIN_SECRET_LENGTH = 32
 PLACEHOLDER_MARKERS = ("change-me", "changeme", "replace", "example", "secret")
@@ -37,6 +40,12 @@ class Settings:
     adguard_url: str | None = None
     adguard_username: str = ""
     adguard_password: str = field(default="", repr=False)  # never printed or logged
+    https: bool = False  # HTTPS=true: serve over TLS with the certificate in tls_dir (required for LAN access)
+    tls_dir: Path = TLS_DIR
+
+    @property
+    def base_url(self) -> str:
+        return f"{'https' if self.https else 'http'}://{self.host}:{self.port}"
 
     @property
     def dns_insights_enabled(self) -> bool:
@@ -118,7 +127,20 @@ def check_adguard_url(raw: str) -> str:
     return f"{parts.scheme}://{ip}" + (f":{port}" if port else "")
 
 
-def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | None = ENV_FILE) -> Settings:
+def check_certificate(tls_dir: Path) -> None:
+    """The certificate and key must exist and belong together, or the app refuses to start."""
+    cert, key = tls_dir / "cert.pem", tls_dir / "key.pem"
+    if not (cert.is_file() and key.is_file()):
+        raise ConfigError("HTTPS=true needs a certificate. Run:  .\\scripts\\make_certificate.ps1")
+    try:
+        ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(cert, key)
+    except (ssl.SSLError, OSError):
+        raise ConfigError("The HTTPS certificate in data\\tls cannot be used. Make a new one:  "
+                          ".\\scripts\\make_certificate.ps1") from None
+
+
+def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | None = ENV_FILE,
+                  tls_dir: Path = TLS_DIR) -> Settings:
     values = read_env_file(env_file) if env_file else {}
     values.update(os.environ if environ is None else environ)
 
@@ -140,6 +162,13 @@ def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | Non
     if enable_docs and allow_lan:
         raise ConfigError("ENABLE_API_DOCS=true is only allowed without LAN access (development on this PC).")
 
+    https = _bool(values, "HTTPS", False)
+    if allow_lan and not https:
+        # Family members sign in from phones: passwords and files must not cross the Wi-Fi unencrypted.
+        raise ConfigError("LAN access needs HTTPS. Run .\\scripts\\make_certificate.ps1, then set HTTPS=true.")
+    if https:
+        check_certificate(tls_dir)
+
     secret = values.get("SESSION_SECRET", "")
     check_secret(secret)
     adguard_url = values.get("ADGUARD_URL", "").strip()
@@ -157,4 +186,6 @@ def load_settings(environ: Mapping[str, str] | None = None, env_file: Path | Non
         adguard_url=check_adguard_url(adguard_url) if adguard_url else None,
         adguard_username=values.get("ADGUARD_USERNAME", ""),
         adguard_password=values.get("ADGUARD_PASSWORD", ""),
+        https=https,
+        tls_dir=tls_dir,
     )

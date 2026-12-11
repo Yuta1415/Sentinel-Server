@@ -39,5 +39,8 @@ if sys.platform == "win32":
 # proxy_headers=False: never trust X-Forwarded-For / X-Forwarded-Proto. There is no proxy in front
 # of this app, and trusting those headers would let anyone fake their IP to dodge the login limit.
 # No reload: this is the normal way to run the app. log_config=None: use the logging set up above.
+# HTTPS=true: TLS with the certificate from scripts\make_certificate.ps1 (checked by load_settings).
+tls = {"ssl_certfile": str(settings.tls_dir / "cert.pem"), "ssl_keyfile": str(settings.tls_dir / "key.pem")} \
+    if settings.https else {}
 uvicorn.run("app.main:app", host=settings.host, port=settings.port, proxy_headers=False,
-            server_header=False, log_config=None)
+            server_header=False, log_config=None, **tls)

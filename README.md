@@ -87,7 +87,7 @@ Then open **http://127.0.0.1:8000** and log in. For real scans with MAC addresse
 `stop.ps1` stops only the process that `start.ps1` started, after verifying it, and never other Python
 processes or other programs on the same port.
 
-Access from a phone on your home network is possible but off by default; see "LAN access" in
+Phones and laptops on your home Wi-Fi can use it over HTTPS (off by default); see "Phone access at home" in
 [docs/setup.md](docs/setup.md). Never expose the app to the internet or forward a router port to it.
 
 ## Limitations
@@ -122,7 +122,7 @@ dependency updates weekly. No real network scans run in CI.
 
 ## Documentation
 
-- [docs/setup.md](docs/setup.md): installation, first run, demo mode, LAN access, troubleshooting
+- [docs/setup.md](docs/setup.md): installation, first run, demo mode, phone access at home, troubleshooting
 - [docs/architecture.md](docs/architecture.md): components, scan flow, database
 - [docs/security.md](docs/security.md): authentication, scanning boundaries, process execution, data protection
 - [docs/devices-and-scans.md](docs/devices-and-scans.md): device identity, statuses, events, retention

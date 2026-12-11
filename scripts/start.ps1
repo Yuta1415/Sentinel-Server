@@ -28,7 +28,7 @@ if ($state -eq "invalid") {
 if ($state) {
     $serverState = Get-OwnershipState $state.server
     if ($serverState -eq "ours") {
-        Write-Ok "Already running (PID $($state.server.pid)): http://$($state.host):$($state.port)"
+        Write-Ok "Already running (PID $($state.server.pid)): $(if ($state.url) { $state.url } else { "http://$($state.host):$($state.port)" })"
         exit 0
     }
     if ($serverState -eq "unverified") {
@@ -113,6 +113,7 @@ function Save-PidFile($serverRecord) {
         host             = $settings.host
         port             = $settings.port
         allow_lan_access = $settings.allow_lan_access
+        url              = $settings.url
         mock_mode        = $settings.mock_mode
         started_at       = (Get-Date).ToUniversalTime().ToString("o")
         launcher         = $launcherRecord
@@ -148,13 +149,10 @@ if (-not $serverRecord) {
 Save-PidFile $serverRecord
 
 # 8. Health check
-$url = "http://$($settings.host):$($settings.port)"
-try {
-    $health = Invoke-RestMethod -Uri "$url/api/health" -TimeoutSec 10 -UseBasicParsing
-} catch {
-    $health = $null
-}
-if (-not $health -or $health.status -ne "ok") {
+$url = $settings.url
+$healthOutput = & $VenvPython $Helper health $url
+if ($LASTEXITCODE -ne 0) {
+    $healthOutput | ForEach-Object { Write-Host "       $_" }
     Write-Fail "The server is running (PID $($serverRecord.pid)) but did not answer $url/api/health."
     Write-Host "Check logs\server.log, then stop it with .\scripts\stop.ps1"
     exit 1
@@ -165,6 +163,7 @@ Write-Host ""
 if ($settings.allow_lan_access) {
     Write-Host "Dashboard (other devices on your network): $url" -ForegroundColor Cyan
     Write-Host "LAN access is enabled. It also needs a Windows Firewall rule you create yourself (docs\setup.md)."
+    Write-Host "Phones show a certificate warning the first time; see docs\setup.md, Phone access."
 } else {
     Write-Host "Dashboard: $url" -ForegroundColor Cyan
 }
