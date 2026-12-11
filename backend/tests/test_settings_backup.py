@@ -132,3 +132,14 @@ def test_restore_refuses_bad_files(tmp_path):
 def test_backup_of_missing_database(tmp_path):
     with pytest.raises(backup.BackupError, match="not found"):
         backup.backup_database(tmp_path / "none.db", tmp_path / "b")
+
+
+@pytest.mark.parametrize("folder", ["with space", "hash#mark", "percent%20name"])
+def test_backup_and_restore_in_folders_with_special_characters(tmp_path, folder):
+    """Regression: '#' and '%' in the folder name made the read-only check open a different file."""
+    db = tmp_path / folder / "sentinel.db"
+    db.parent.mkdir()
+    migrate(db, "head")
+    saved = backup.backup_database(db, db.parent / "backups")
+    backup.check_backup(saved)
+    backup.restore_database(saved, db, db.parent / "backups")

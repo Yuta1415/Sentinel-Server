@@ -18,6 +18,12 @@ class BackupError(Exception):
     """A backup file is unusable, or a backup/restore failed. The message is safe to print."""
 
 
+def _read_only_uri(path: Path) -> str:
+    """SQLite URI that opens `path` read-only. as_uri() percent-encodes characters such as # and %,
+    which would otherwise cut the path short or be decoded into a different file name."""
+    return Path(path).resolve().as_uri() + "?mode=ro"
+
+
 def backup_database(db_path: Path, backup_dir: Path = BACKUP_DIR) -> Path:
     """Copy the database to backup_dir/sentinel-YYYYMMDD-HHMMSS.db and return the new file."""
     if not Path(db_path).is_file():
@@ -44,7 +50,7 @@ def check_backup(path: Path) -> None:
     if not Path(path).is_file():
         raise BackupError(f"File not found: {path}")
     try:
-        conn = sqlite3.connect(f"file:{Path(path).resolve().as_posix()}?mode=ro", uri=True)
+        conn = sqlite3.connect(_read_only_uri(path), uri=True)
         try:
             if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise BackupError("The backup file is damaged (integrity check failed).")
@@ -62,7 +68,7 @@ def restore_database(backup: Path, db_path: Path, backup_dir: Path = BACKUP_DIR)
     Only call while the app is stopped."""
     check_backup(backup)
     safety_copy = backup_database(db_path, backup_dir) if Path(db_path).is_file() else None
-    source = sqlite3.connect(f"file:{Path(backup).resolve().as_posix()}?mode=ro", uri=True)
+    source = sqlite3.connect(_read_only_uri(backup), uri=True)
     destination = sqlite3.connect(db_path)
     try:
         source.backup(destination)

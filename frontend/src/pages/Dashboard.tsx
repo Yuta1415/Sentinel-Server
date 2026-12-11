@@ -127,7 +127,7 @@ export default function Dashboard() {
         {/* The front panel: one light per device seen in the latest scan. */}
         <section aria-labelledby="home-heading" className="min-w-0 rounded-2xl bg-night p-6 text-slate-200 sm:p-8">
           <h1 id="home-heading" className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            {devices.isPending ? "Checking your network…"
+            {devices.isPending ? "Checking your network…" : devices.isError ? "Could not load your devices"
               : seenNow.length === 1 ? "1 device seen right now" : `${seenNow.length} devices seen right now`}
           </h1>
           <p className="mt-2 text-sm text-slate-400">
