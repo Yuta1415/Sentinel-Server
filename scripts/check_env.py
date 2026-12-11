@@ -1,14 +1,13 @@
 """Home Network Sentinel environment checker.
 
 Read-only: it reports what is installed and never installs or changes anything.
-Uses only the Python standard library, so it runs before the venv exists.
+Uses only the Python standard library (plus the stdlib-only app.scanner.subnet module),
+so it runs before the venv exists.
 
 Usage (PowerShell, from the repository root):
     python scripts\\check_env.py
 """
 
-import ipaddress
-import json
 import os
 import re
 import shutil
@@ -17,25 +16,18 @@ import sys
 import sysconfig
 from pathlib import Path
 
+# Make backend/app importable when run as a plain script.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+
+from app.scanner.subnet import (
+    InterfaceDetectionError,
+    candidate_networks,
+    detect_interfaces,
+)
+
 TIMEOUT_SECONDS = 15
 
-# The only networks the app will ever scan (RFC 1918).
-PRIVATE_NETWORKS = [
-    ipaddress.ip_network("10.0.0.0/8"),
-    ipaddress.ip_network("172.16.0.0/12"),
-    ipaddress.ip_network("192.168.0.0/16"),
-]
-
-# Adapter names/descriptions that are not the physical home network.
-# ponytail: keyword match, a VPN with an unusual name can slip through; the user still picks the subnet.
-VIRTUAL_KEYWORDS = [
-    "virtualbox", "vmware", "hyper-v", "vethernet", "wsl", "docker", "loopback",
-    "vpn", "tap-", "tap adapter", "tun", "wireguard", "tailscale", "zerotier",
-    "openvpn", "nordlynx", "wintun", "cisco anyconnect", "fortinet", "pangp",
-    "bluetooth",
-]
-
-results = []  # (level, message)
+results = []  # levels reported so far
 
 
 def report(level, message):
@@ -69,10 +61,8 @@ def check_python():
         report("WARN", "Not running inside a virtual environment (.venv not active)")
 
 
-def find_nmap():
-    found = shutil.which("nmap")
-    if found:
-        return found
+def standard_nmap_path():
+    """Same lookup the app's scanner uses (app/scanner/runner.py find_nmap)."""
     for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
         if base and (Path(base) / "Nmap" / "nmap.exe").is_file():
             return str(Path(base) / "Nmap" / "nmap.exe")
@@ -80,9 +70,14 @@ def find_nmap():
 
 
 def check_nmap():
-    nmap = find_nmap()
+    nmap = standard_nmap_path()
     if not nmap:
-        report("FAIL", "Nmap not found on PATH or in Program Files. Install it from https://nmap.org/download")
+        elsewhere = shutil.which("nmap")
+        if elsewhere:
+            report("FAIL", f"Nmap found at {elsewhere}, but the app only runs Nmap from its standard "
+                           "install folder (Program Files\\Nmap). Reinstall with the default location.")
+        else:
+            report("FAIL", "Nmap not found. Install it from https://nmap.org/download")
         return None
     report("PASS", f"Nmap found: {nmap}")
 
@@ -140,82 +135,25 @@ def check_tool(name):
         report("FAIL", f"{name} found at {path} but '--version' failed")
 
 
-# PowerShell is the dependable way to read interface prefixes on Windows (ipconfig output is localized).
-INTERFACE_QUERY = (
-    "$ip = @(Get-NetIPAddress -AddressFamily IPv4 | Select-Object InterfaceIndex, InterfaceAlias, "
-    "IPAddress, PrefixLength, @{n='AddressState';e={[string]$_.AddressState}}); "
-    "$ad = @(Get-NetAdapter -IncludeHidden | Select-Object ifIndex, Name, InterfaceDescription, "
-    "@{n='Status';e={[string]$_.Status}}); "
-    "@{ip=$ip; adapters=$ad} | ConvertTo-Json -Depth 3 -Compress"
-)
-
-
-def classify(ip_rows, adapters):
-    """Decide which IPv4 addresses could be the home network.
-
-    Returns a list of dicts with: alias, ip, prefix, network, candidate (bool), reason.
-    Never picks one automatically; it only rules out adapters that are clearly not the home LAN.
-    """
-    by_index = {a.get("ifIndex"): a for a in adapters}
-    rows = []
-    for row in ip_rows:
-        alias = row.get("InterfaceAlias") or "?"
-        try:
-            iface = ipaddress.ip_interface(f"{row.get('IPAddress')}/{row.get('PrefixLength')}")
-        except ValueError:
-            continue
-        adapter = by_index.get(row.get("InterfaceIndex"))
-        text = f"{alias} {adapter.get('InterfaceDescription', '') if adapter else ''}".lower()
-
-        if iface.ip.is_loopback:
-            reason = "loopback"
-        elif iface.ip.is_link_local:
-            reason = "link-local (169.254.x.x, no DHCP lease)"
-        elif adapter is None or adapter.get("Status") != "Up":
-            reason = "adapter not connected"
-        elif row.get("AddressState") not in (None, "Preferred"):
-            reason = f"address state {row.get('AddressState')}"
-        elif any(word in text for word in VIRTUAL_KEYWORDS):
-            reason = "virtual, VPN, or bridge adapter"
-        elif not any(iface.ip in net for net in PRIVATE_NETWORKS):
-            reason = "not a private (RFC 1918) address"
-        else:
-            reason = "possible home network"
-
-        rows.append({
-            "alias": alias, "ip": str(iface.ip), "prefix": iface.network.prefixlen,
-            "network": str(iface.network), "candidate": reason == "possible home network",
-            "reason": reason,
-        })
-    return rows
-
-
 def check_interfaces():
-    out = run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", INTERFACE_QUERY])
-    if out is None or out[0] != 0:
-        report("FAIL", "Could not list network interfaces (PowerShell Get-NetIPAddress failed)")
-        return
     try:
-        data = json.loads(out[1])
-    except json.JSONDecodeError:
-        report("FAIL", "Could not parse network interface list")
+        interfaces = detect_interfaces()
+    except InterfaceDetectionError as exc:
+        report("FAIL", str(exc))
         return
-
-    rows = classify(data.get("ip") or [], data.get("adapters") or [])
-    if not rows:
+    if not interfaces:
         report("FAIL", "No IPv4 addresses found")
         return
-    report("PASS", f"{len(rows)} IPv4 address(es) found")
-    for r in rows:
-        print(f"       {r['alias']}: {r['ip']}/{r['prefix']}  network {r['network']}  [{r['reason']}]")
+    report("PASS", f"{len(interfaces)} IPv4 address(es) found")
+    for i in interfaces:
+        print(f"       {i.alias}: {i.ip}/{i.network.prefixlen}  network {i.network}  [{i.reason}]")
 
-    candidates = [r for r in rows if r["candidate"]]
-    if not candidates:
+    suggestions = candidate_networks(interfaces)
+    if not suggestions:
         report("WARN", "No adapter looks like a connected home network. Check Wi-Fi/Ethernet.")
         return
-    for r in candidates:
-        note = "" if r["prefix"] >= 24 else " (wider than /24: you will scan one /24 inside it)"
-        report("PASS", f"Candidate home network: {r['network']} on {r['alias']}{note}")
+    for network in suggestions:
+        report("PASS", f"Candidate home network: {network}")
     print("       Not selected automatically. You choose the subnet when you start a scan.")
 
 

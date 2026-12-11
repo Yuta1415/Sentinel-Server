@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTHETIC test data. Not from a real scan. Addresses and MACs are made up. -->
+<nmaprun scanner="nmap" args="nmap -sn -oX - 192.168.50.0/24" version="7.99" xmloutputversion="1.05">
+  <!-- 1. Host without a MAC (Nmap never reports the scanning PC's own MAC) -->
+  <host><status state="up" reason="localhost-response"/>
+    <address addr="192.168.50.10" addrtype="ipv4"/>
+    <hostnames/>
+  </host>
+  <!-- 2. Normal (globally unique) MAC with a vendor, lowercase on purpose -->
+  <host><status state="up" reason="arp-response"/>
+    <address addr="192.168.50.1" addrtype="ipv4"/>
+    <address addr="00:1a:2b:3c:4d:5e" addrtype="mac" vendor="Example Networks Inc."/>
+    <hostnames/>
+  </host>
+  <!-- 3. Randomized/private MAC (0xDA has the locally administered bit set), with a bogus vendor -->
+  <host><status state="up" reason="arp-response"/>
+    <address addr="192.168.50.23" addrtype="ipv4"/>
+    <address addr="DA:A1:19:00:00:01" addrtype="mac" vendor="Should Not Appear"/>
+    <hostnames/>
+  </host>
+  <!-- 4. Host with a hostname -->
+  <host><status state="up" reason="arp-response"/>
+    <address addr="192.168.50.40" addrtype="ipv4"/>
+    <address addr="3C:22:FB:00:00:40" addrtype="mac" vendor="Example Printers Ltd."/>
+    <hostnames><hostname name="printer.home.example" type="PTR"/></hostnames>
+  </host>
+  <!-- Down host: must be ignored -->
+  <host><status state="down" reason="no-response"/>
+    <address addr="192.168.50.99" addrtype="ipv4"/>
+  </host>
+  <runstats><finished time="0" elapsed="1.00"/><hosts up="4" down="1" total="5"/></runstats>
+</nmaprun>
