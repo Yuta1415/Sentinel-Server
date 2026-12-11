@@ -10,8 +10,10 @@ press **Scan Network**, and stops when you stop it or the PC sleeps or shuts dow
 
 > **Authorization notice.** Only scan networks you own or have explicit permission to scan. Scanning other
 > people's networks can be illegal. The app only accepts private IPv4 networks (10.0.0.0/8, 172.16.0.0/12,
-> 192.168.0.0/16) no larger than /24, and only networks this PC is connected to. It performs host discovery
-> only: no port scanning, exploitation, brute force, flooding or traffic interception.
+> 192.168.0.0/16) no larger than /24, and only networks this PC is connected to. Network scans are host
+> discovery only. Optional port discovery (off by default) checks open ports only on single devices you have
+> explicitly authorized. There is no exploitation, vulnerability scanning, brute force, flooding or traffic
+> interception.
 
 ## Features
 
@@ -26,7 +28,9 @@ press **Scan Network**, and stops when you stop it or the PC sleeps or shuts dow
 - **Labels, device types and "known" flags** for your devices.
 - **Scan history**, with errors for failed scans.
 - **Demo mode** (`SENTINEL_MOCK=1`): synthetic devices in a separate database, no Nmap.
-- **Data retention**: a manual script deletes observations older than 90 days.
+- **Data retention**: a manual script deletes observations and port scan results older than 90 days.
+- **Optional port discovery** (`ENABLE_PORT_DISCOVERY=true`): open TCP ports (Nmap's top 100) of one device
+  at a time, only after you confirm you own it, and only after its MAC address is confirmed at its current IP.
 - **Security**: Argon2 passwords, server-side sessions in HttpOnly cookies, CSRF protection, strict security
   headers, local-only by default. See [docs/security.md](docs/security.md).
 

@@ -59,6 +59,7 @@ this value or commit `.env` (it is in `.gitignore`). The other settings:
 | `SCAN_TIMEOUT_SECONDS` | `300` | A scan running longer than this is stopped. |
 | `ENABLE_API_DOCS` | `false` | Development only: interactive API docs at `/docs`. |
 | `SENTINEL_MOCK` | `0` | `1` = demo mode with synthetic devices (see below). |
+| `ENABLE_PORT_DISCOVERY` | `false` | `true` = optional port discovery of devices you authorize (see below). |
 
 The app refuses to start with a missing or weak secret, `HOST=0.0.0.0`, or a LAN address without
 `ALLOW_LAN_ACCESS=true`.
@@ -109,6 +110,21 @@ python scripts\create_user.py --demo
 Every page shows **DEMO DATA**. Demo results are stored in `data\sentinel-demo.db` and never mix with your real
 history. Set `SENTINEL_MOCK=0` and restart to go back.
 
+## Port discovery (optional, off by default)
+
+Shows which of Nmap's 100 most common TCP ports are open on **one device you own**. To use it:
+
+1. Set `ENABLE_PORT_DISCOVERY=true` in `.env` and restart (`stop.ps1`, then `start.ps1` from an
+   **Administrator** PowerShell; the MAC check below needs it).
+2. Open a device's page. Under **Port discovery**, tick "I own this device or have its owner's permission" and
+   press **Allow port discovery**. You can revoke it at any time.
+3. Press **Scan open ports**. The app first confirms that the device's MAC address is still at its last known
+   IP address. If it cannot confirm it, or the address now belongs to another device, nothing is scanned.
+
+It never probes services, checks for vulnerabilities or tries logins. Some cheap smart-home devices react badly
+to port scans, and some routers log them as attacks; only scan devices you know. Results are deleted by
+`purge_observations.py` after 90 days.
+
 ## LAN access (optional, off by default)
 
 The recommended v1 setup is local only (`http://127.0.0.1:8000`). To open the dashboard from a phone on the
@@ -152,7 +168,7 @@ Notes:
 ## Maintenance
 
 ```powershell
-python scripts\purge_observations.py      # delete observations older than 90 days (asks first)
+python scripts\purge_observations.py      # delete observations and port scans older than 90 days (asks first)
 ```
 
 Devices, labels and events are kept. Logs are in `logs\` (`server.log` for the server, `sentinel.log` for app

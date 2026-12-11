@@ -44,6 +44,7 @@ def check() -> int:
         "port": settings.port,
         "allow_lan_access": settings.allow_lan_access,
         "mock_mode": settings.mock_mode,
+        "enable_port_discovery": settings.enable_port_discovery,
         "frontend_built": (REPO_ROOT / "frontend" / "dist" / "index.html").is_file(),
     }))
     return 0

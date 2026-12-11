@@ -50,7 +50,9 @@ class Device(SQLModel, table=True):
     label: str | None = Field(default=None, max_length=100)
     device_type: str | None = Field(default=None, max_length=50)
     is_known: bool = Field(default=False)
+    # Port discovery permission: only set through the confirmation endpoint, never by PATCH.
     is_allowed_for_port_scan: bool = Field(default=False)
+    port_scan_authorized_at: datetime | None = None
     first_seen: datetime
     last_seen: datetime
     created_at: datetime = Field(default_factory=utcnow)
@@ -97,6 +99,30 @@ class Event(SQLModel, table=True):
     detail: str = Field(max_length=500)
     created_at: datetime = Field(default_factory=utcnow)
     acknowledged: bool = Field(default=False)
+
+
+class PortScan(SQLModel, table=True):
+    """Optional port discovery of one authorized device (ENABLE_PORT_DISCOVERY=true)."""
+
+    __tablename__ = "port_scans"
+
+    id: int | None = Field(default=None, primary_key=True)
+    device_id: int = Field(foreign_key="devices.id", ondelete="CASCADE", index=True)
+    ip: str = Field(max_length=15)  # the address that was scanned, after its MAC was confirmed
+    status: ScanStatus = Field(default=ScanStatus.queued, sa_type=_enum(ScanStatus, "port_scan_status"))
+    started_at: datetime | None = Field(default=None, index=True)
+    finished_at: datetime | None = None
+    error: str | None = Field(default=None, max_length=500)  # Safe user-facing message only
+
+
+class OpenPort(SQLModel, table=True):
+    __tablename__ = "open_ports"
+    __table_args__ = (sa.UniqueConstraint("port_scan_id", "port", name="uq_open_port_scan_port"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    port_scan_id: int = Field(foreign_key="port_scans.id", ondelete="CASCADE", index=True)
+    port: int
+    service: str | None = Field(default=None, max_length=50)  # Nmap's guess from its port table; untrusted
 
 
 class User(SQLModel, table=True):

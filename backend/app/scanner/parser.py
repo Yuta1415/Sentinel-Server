@@ -11,7 +11,7 @@ import re
 from defusedxml import DefusedXmlException
 from defusedxml import ElementTree as SafeET
 
-from app.scanner.models import Device
+from app.scanner.models import Device, FoundPort
 
 logger = logging.getLogger(__name__)
 
@@ -96,3 +96,38 @@ def parse_nmap_xml(xml_text: str) -> list[Device]:
             mac_randomized=randomized,
         ))
     return devices
+
+
+MAX_SERVICE_LENGTH = 50
+
+
+def parse_open_ports(xml_text: str, ip) -> list[FoundPort]:
+    """Parse port discovery output (`nmap -sT ... -oX -`). Returns the open TCP ports of host `ip` only,
+    sorted by port. Closed and filtered ports, other protocols and other hosts are ignored."""
+    try:
+        root = SafeET.fromstring(xml_text)
+    except (SafeET.ParseError, DefusedXmlException, TypeError) as exc:
+        raise NmapXMLError("Nmap output is not valid XML.") from exc
+    if root.tag != "nmaprun":
+        raise NmapXMLError("XML is not Nmap output.")
+
+    target = str(ipaddress.IPv4Address(str(ip)))
+    found = {}
+    for host in root.iter("host"):
+        addresses = {a.get("addr") for a in host.findall("address") if a.get("addrtype") == "ipv4"}
+        if target not in addresses:
+            continue
+        for port in host.iter("port"):
+            state = port.find("state")
+            if port.get("protocol") != "tcp" or state is None or state.get("state") != "open":
+                continue
+            try:
+                number = int(port.get("portid", ""))
+            except ValueError:
+                continue
+            if not 1 <= number <= 65535:
+                continue
+            service = port.find("service")
+            found[number] = FoundPort(number, clean_text(service.get("name") if service is not None else None,
+                                                         MAX_SERVICE_LENGTH))
+    return [found[p] for p in sorted(found)]

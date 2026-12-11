@@ -54,6 +54,7 @@ if (-not $settings.frontend_built) {
 }
 Write-Ok "Web interface built"
 if ($settings.mock_mode) { Write-Warn "SENTINEL_MOCK=1: demo mode with synthetic data, no real scans" }
+if ($settings.enable_port_discovery) { Write-Info "Port discovery is enabled (only for devices you authorize)" }
 
 # 4. Port must be free. Whatever uses it is never stopped by this script.
 $listeners = @(Get-PortListeners $settings.port)

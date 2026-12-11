@@ -61,6 +61,12 @@ database. At the next start, scans left "running" by a crash are marked failed.
 
 Identity, statuses and events in detail: [devices-and-scans.md](devices-and-scans.md).
 
+**Optional port discovery** (`ENABLE_PORT_DISCOVERY=true`): `POST /api/devices/{id}/port-scans` checks, under
+the same lock and cooldown, that the device has a MAC, is authorized, and that its latest IP is on a connected
+network; inserts a `port_scans` row and starts a thread. The thread runs host discovery on that one IP and
+compares the MAC; only on a match it runs the fixed TCP connect scan of the top 100 ports and stores the open
+ones in `open_ports`. Details: [security.md](security.md#optional-port-discovery).
+
 ## Database
 
 SQLite file `data/sentinel.db` (demo mode: `data/sentinel-demo.db`), WAL journal, foreign keys enforced,
@@ -68,15 +74,17 @@ SQLite file `data/sentinel.db` (demo mode: `data/sentinel-demo.db`), WAL journal
 
 | Table | Contents |
 |---|---|
-| `devices` | One row per MAC address: label, type, known flag, port-scan permission flag (unused in v1), first/last seen. |
+| `devices` | One row per MAC address: label, type, known flag, port discovery permission and its time, first/last seen. |
 | `scans` | Subnet, profile, status (queued/running/done/failed), start/end time, safe error text. |
 | `observations` | What one scan saw for one host: IP, MAC, hostname, vendor. Linked to a device when a MAC was seen. |
 | `events` | new_device, ip_changed, hostname_changed, device_returned; acknowledged flag. Unique per device, scan and type. |
+| `port_scans` | Optional port discovery runs: device, scanned IP, status, start/end time, safe error text. |
+| `open_ports` | Open TCP ports per port scan, with Nmap's port-table service name. |
 | `users` | Username and Argon2 password hash. |
 | `sessions` | HMAC of the session token, user, expiry, revocation time. |
 
 Deleting a scan deletes its observations and events (cascade). Deleting a device keeps its observations
-(device link set to NULL). Old observations can be purged after 90 days with `scripts\purge_observations.py`.
+(device link set to NULL). Old observations and port scans can be purged after 90 days with `scripts\purge_observations.py`.
 
 ## Web interface
 

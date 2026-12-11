@@ -8,7 +8,7 @@ MAC addresses come from 00:00:5E:00:53:xx, the range RFC 7042 reserves for docum
 import time
 from ipaddress import IPv4Address, IPv4Network
 
-from app.scanner.models import Device, NetworkInterface
+from app.scanner.models import Device, FoundPort, NetworkInterface
 from app.scanner.parser import is_locally_administered
 
 MOCK_DELAY_SECONDS = 2.0  # long enough to see the "running" state in the UI
@@ -38,3 +38,16 @@ def mock_discovery(network: IPv4Network, timeout_seconds: int, profile: str = "q
         devices.append(Device(ip=IPv4Address(ip), mac=mac, vendor=None if randomized else vendor,
                               hostname=hostname if profile == "standard" else None, mac_randomized=randomized))
     return devices
+
+
+_OPEN_PORTS = {
+    "192.168.77.1": [(53, "domain"), (80, "http"), (443, "https")],
+    "192.168.77.10": [(445, "microsoft-ds")],
+    "192.168.77.50": [(80, "http"), (631, "ipp"), (9100, "jetdirect")],
+}
+
+
+def mock_port_scan(ip, timeout_seconds: int) -> list[FoundPort]:
+    """Same signature as runner.run_port_scan: fixed synthetic open ports, no network traffic."""
+    time.sleep(MOCK_DELAY_SECONDS)
+    return [FoundPort(port, service) for port, service in _OPEN_PORTS.get(str(ip), [])]

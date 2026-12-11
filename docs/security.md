@@ -15,13 +15,32 @@ owns a network; the responsibility is yours.
 - **At most /24** (256 addresses). Broader networks are refused.
 - **Only networks this PC is connected to**: the requested network must lie inside a connected, non-virtual
   adapter's network.
-- **Host discovery only** (`nmap -sn`). No port scanning, service or OS detection, scripts, exploitation, brute
-  force, flooding or traffic interception.
+- **Network scans are host discovery only** (`nmap -sn`). No service or OS detection, scripts, exploitation,
+  brute force, flooding or traffic interception.
 - **Fixed Nmap arguments.** The browser sends only a network and the profile name `quick` or `standard`. Nmap
   arguments come from server constants; user input never reaches the command line as options.
 - **One scan at a time** and a **server-side cooldown** (default 60 s), measured from the database so a restart
   does not reset it.
 - **Timeout**: a scan running longer than `SCAN_TIMEOUT_SECONDS` (default 300 s, maximum 600) is killed.
+
+## Optional port discovery
+
+Off unless `ENABLE_PORT_DISCOVERY=true`; while off, its API routes answer 404 and the UI hides it.
+
+- **Per-device permission.** A device must be authorized on its page with an explicit "I own this device or have
+  its owner's permission" confirmation (CSRF-protected). The time is recorded; permission can be revoked. It
+  cannot be set through the normal device edit. Devices without a MAC address cannot be authorized.
+- **The browser sends only a device id.** The IP is the device's latest observed address; ports and options are
+  server constants: `nmap -sT -n -Pn --top-ports 100 -T3 --max-retries 1 --host-timeout 120s -oX - <ip>`.
+  No `-sV`, `-O`, `-A`, `-sU` or `--script`.
+- **Right target only.** IP addresses change, so before any port is touched the app runs host discovery on that
+  single address and compares the reported MAC with the authorized device's MAC. No MAC (for example without
+  Administrator rights) or a different MAC means the scan fails with "Nothing was scanned".
+- The address must be private and on a network this PC is connected to.
+- Same limits as network scans: one Nmap run at a time (network or port scan), a shared cooldown, the timeout,
+  and the process is killed on shutdown.
+- Results (open port numbers and Nmap's port-table name) are stored as untrusted text, shown as plain text, and
+  deleted by the 90-day purge. They never raise alerts.
 
 ## Process execution
 

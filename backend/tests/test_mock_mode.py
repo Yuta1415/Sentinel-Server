@@ -35,6 +35,7 @@ def process_calls(monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", record("subprocess.Popen"))
     monkeypatch.setattr(scan_manager, "detect_interfaces", record("detect_interfaces"))
     monkeypatch.setattr(scan_manager, "run_discovery", record("run_discovery"))
+    monkeypatch.setattr(scan_manager, "run_port_scan", record("run_port_scan"))
     monkeypatch.setattr(runner, "find_nmap", record("find_nmap"))
     monkeypatch.setattr(mock, "MOCK_DELAY_SECONDS", 0)
     return calls
@@ -61,7 +62,7 @@ def scan(app, client, headers, profile="quick"):
 
 def test_mock_scan_returns_synthetic_devices_without_any_subprocess(demo, process_calls):
     app, client, headers = demo
-    assert client.get("/api/health").json() == {"status": "ok", "demo": True}
+    assert client.get("/api/health").json() == {"status": "ok", "demo": True, "port_discovery": False}
     assert client.get("/api/networks").json() == [{"network": "192.168.77.0/24", "interface": "Demo network"}]
 
     result = scan(app, client, headers, profile="standard")
@@ -107,3 +108,25 @@ def test_sentinel_mock_setting():
     assert load_settings({**base, "SENTINEL_MOCK": "1"}, env_file=None).mock_mode is True
     with pytest.raises(ConfigError):
         load_settings({**base, "SENTINEL_MOCK": "maybe"}, env_file=None)
+
+
+def test_mock_port_discovery_never_starts_a_process(db_path, process_calls):
+    app = create_app(settings_for_tests(mock_mode=True, enable_port_discovery=True, scan_cooldown_seconds=0),
+                     db_path=db_path, log_file=None)
+    with Session(app.state.engine) as s:
+        s.add(User(username="admin", password_hash=hash_password(PASSWORD)))
+        s.commit()
+    with TestClient(app, base_url=BASE) as client:
+        token = client.post("/api/auth/login", json={"username": "admin", "password": PASSWORD},
+                            headers=ORIGIN).json()["csrf_token"]
+        headers = {"X-CSRF-Token": token, **ORIGIN}
+        scan(app, client, headers)
+        router = next(d for d in client.get("/api/devices").json() if d["mac"] == "00:00:5E:00:53:01")
+        client.post(f"/api/devices/{router['id']}/port-scan-permission",
+                    json={"allowed": True, "confirm_owner": True}, headers=headers)
+        assert client.post(f"/api/devices/{router['id']}/port-scans", headers=headers).status_code == 202
+        app.state.scan_manager.wait(5)
+        result = client.get(f"/api/devices/{router['id']}/port-scans").json()[0]
+    assert result["status"] == "done"
+    assert [p["port"] for p in result["open_ports"]] == [53, 80, 443]
+    assert process_calls == []

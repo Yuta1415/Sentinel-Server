@@ -30,6 +30,7 @@ export interface DeviceOut {
   id: number; mac: string | null; mac_randomized: boolean | null; label: string | null;
   device_type: string | null; is_known: boolean; first_seen: string; last_seen: string;
   status: DeviceStatus; ip: string | null; hostname: string | null; vendor: string | null;
+  is_allowed_for_port_scan: boolean; port_scan_authorized_at: string | null;
 }
 export interface EventOut {
   id: number; device_id: number; scan_id: number; type: EventType; detail: string;
@@ -86,7 +87,12 @@ function remember(r: LoginResponse): LoginResponse {
   return r;
 }
 
-export interface Health { status: string; demo: boolean }
+export interface Health { status: string; demo: boolean; port_discovery: boolean }
+export interface OpenPortOut { port: number; service: string | null }
+export interface PortScanOut {
+  id: number; device_id: number; ip: string; status: ScanStatus; started_at: string | null;
+  finished_at: string | null; error: string | null; open_ports: OpenPortOut[];
+}
 
 export const api = {
   health: () => request<Health>("GET", "/api/health"),
@@ -106,4 +112,8 @@ export const api = {
   events: (unacknowledged = false) =>
     request<EventOut[]>("GET", `/api/events?limit=500${unacknowledged ? "&unacknowledged=true" : ""}`),
   acknowledgeEvent: (id: number) => request<EventOut>("POST", `/api/events/${id}/acknowledge`),
+  setPortScanPermission: (id: number, allowed: boolean, confirmOwner: boolean) =>
+    request<DeviceDetail>("POST", `/api/devices/${id}/port-scan-permission`, { allowed, confirm_owner: confirmOwner }),
+  portScans: (id: number) => request<PortScanOut[]>("GET", `/api/devices/${id}/port-scans`),
+  startPortScan: (id: number) => request<PortScanOut>("POST", `/api/devices/${id}/port-scans`),
 };
