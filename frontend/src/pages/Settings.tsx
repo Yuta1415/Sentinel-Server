@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { api, ApiError, type SystemOut } from "../api";
 import { buttonClass, ErrorBox, formatDate, Indicator, inputClass, Loading, PageHeader, Panel } from "../components/ui";
 
-const MIN_PASSWORD = 12;
+const MIN_PASSWORD = 8;
 
 function ChangePasswordForm() {
   const [current, setCurrent] = useState("");

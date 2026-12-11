@@ -26,7 +26,7 @@ from app.database.models import User, UserSession
 SESSION_COOKIE = "hns_session"
 SESSION_LIFETIME = timedelta(hours=8)
 USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_.-]{3,50}")
-MIN_PASSWORD_LENGTH = 12
+MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 1024
 
 _hasher = PasswordHasher()

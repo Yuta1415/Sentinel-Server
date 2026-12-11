@@ -88,7 +88,7 @@ Off unless `ENABLE_PORT_DISCOVERY=true`; while off, its API routes answer 404 an
 ## Authentication
 
 - No sign-up page. Users are created on the PC with `scripts\create_user.py`.
-- Passwords: at least 12 characters, hashed with **Argon2** (argon2-cffi). Unknown usernames take the same time
+- Passwords: at least 8 characters (longer is stronger), hashed with **Argon2** (argon2-cffi). Unknown usernames take the same time
   as wrong passwords.
 - Login attempts are rate-limited per client address (5 per minute).
 - Sessions are **server-managed**: a random 256-bit token in an **HttpOnly, SameSite=Lax** cookie (Secure when

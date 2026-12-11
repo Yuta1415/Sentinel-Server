@@ -69,7 +69,7 @@ The app refuses to start with a missing or weak secret, `HOST=0.0.0.0`, or a LAN
 
 ```powershell
 alembic upgrade head                  # creates data\sentinel.db
-python scripts\create_user.py         # choose a username and a password of 12+ characters
+python scripts\create_user.py         # choose a username and a password of 8+ characters
 cd frontend; npm ci; npm run build; cd ..
 ```
 

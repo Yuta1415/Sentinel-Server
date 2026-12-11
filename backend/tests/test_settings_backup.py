@@ -56,7 +56,7 @@ def test_change_password_keeps_this_session_and_signs_out_others(app):
 
 @pytest.mark.parametrize("current, new, message", [
     ("wrong password!!", NEW, "current password is not correct"),
-    (OLD, "short", "at least 12"),
+    (OLD, "short", "at least 8"),
     (OLD, OLD, "different"),
 ])
 def test_change_password_refusals(app, current, new, message):
@@ -143,3 +143,9 @@ def test_backup_and_restore_in_folders_with_special_characters(tmp_path, folder)
     saved = backup.backup_database(db, db.parent / "backups")
     backup.check_backup(saved)
     backup.restore_database(saved, db, db.parent / "backups")
+
+
+def test_minimum_password_length_is_8():
+    from app.services.auth import password_problem
+    assert password_problem("a" * 7) == "Password must be at least 8 characters."
+    assert password_problem("a" * 8) is None

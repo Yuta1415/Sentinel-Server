@@ -37,7 +37,7 @@ def main() -> int:
         print("Invalid username.")
         return 1
 
-    password = getpass.getpass("Password (input hidden, 12+ characters): ")
+    password = getpass.getpass("Password (input hidden, 8+ characters): ")
     problem = password_problem(password)
     if problem:
         print(problem)
