@@ -1,0 +1,38 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Node / build output
+node_modules/
+dist/
+build/
+
+# Secrets and local runtime data
+.env
+logs/
+data/
+.run/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+
+# Real scan results: ignore all XML, allow only synthetic test fixtures
+*.xml
+scans/
+!backend/tests/fixtures/*.xml
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Operating system
+Thumbs.db
+Desktop.ini
+.DS_Store
