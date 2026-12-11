@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlmodel import Session, select
 
-from app.api.deps import csrf_user, current_user, get_db
+from app.api.deps import admin_user, csrf_admin, get_db
 from app.api.schemas import NetworkOut, ObservationOut, ScanDetail, ScanOut, ScanRequest
 from app.database.models import Observation, Scan, User
 from app.scanner.subnet import InterfaceDetectionError, InvalidNetworkError, candidate_networks
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api", tags=["scans"])
 
 
 @router.get("/networks", response_model=list[NetworkOut])
-def networks(request: Request, _user: User = Depends(current_user)):
+def networks(request: Request, _user: User = Depends(admin_user)):
     """Candidate home networks detected on this PC. Suggestions only; nothing is scanned."""
     try:
         interfaces = request.app.state.scan_manager.interfaces()
@@ -27,7 +27,7 @@ def networks(request: Request, _user: User = Depends(current_user)):
 
 
 @router.post("/scans", response_model=ScanOut, status_code=202)
-def start_scan(body: ScanRequest, request: Request, _user: User = Depends(csrf_user)):
+def start_scan(body: ScanRequest, request: Request, _user: User = Depends(csrf_admin)):
     try:
         scan = request.app.state.scan_manager.start_scan(body.network, body.profile)
     except InvalidNetworkError as exc:
@@ -43,14 +43,14 @@ def start_scan(body: ScanRequest, request: Request, _user: User = Depends(csrf_u
 
 
 @router.get("/scans", response_model=list[ScanOut])
-def list_scans(limit: int = Query(50, ge=1, le=200), _user: User = Depends(current_user),
+def list_scans(limit: int = Query(50, ge=1, le=200), _user: User = Depends(admin_user),
                db: Session = Depends(get_db)):
     scans = db.exec(select(Scan).order_by(Scan.id.desc()).limit(limit)).all()
     return [ScanOut.model_validate(s, from_attributes=True) for s in scans]
 
 
 @router.get("/scans/{scan_id}", response_model=ScanDetail)
-def get_scan(scan_id: int, _user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_scan(scan_id: int, _user: User = Depends(admin_user), db: Session = Depends(get_db)):
     scan = db.get(Scan, scan_id)
     if scan is None:
         raise HTTPException(status_code=404, detail="Scan not found.")

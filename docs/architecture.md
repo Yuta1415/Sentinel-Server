@@ -61,6 +61,9 @@ database. At the next start, scans left "running" by a crash are marked failed.
 
 Identity, statuses and events in detail: [devices-and-scans.md](devices-and-scans.md).
 
+**Family accounts** (`api/users.py`): admins manage users; `deps.admin_user` / `deps.csrf_admin` guard every
+non-auth router. Migration 0004 adds `users.is_admin` (existing users become admins).
+
 **This PC** (`GET /api/system/resources`): `services/server_metrics.py` reads processor, memory, drives and network
 adapters with psutil on each request (the page polls every 3 seconds while open). Network rates are the
 difference to the previous read; CPU readings less than a second apart reuse the last value. Nothing is stored.

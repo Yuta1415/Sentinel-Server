@@ -73,8 +73,9 @@ python scripts\create_user.py         # choose a username and a password of 8+ c
 cd frontend; npm ci; npm run build; cd ..
 ```
 
-There is no sign-up page; `create_user.py` is the only way to add a user. While typing the password nothing is
-shown; that is normal. Answer one prompt at a time.
+There is no sign-up page. `create_user.py` creates an **admin** (full rights). Family members are added later
+by an admin on the **Family** page. While typing the password nothing is shown; that is normal. Answer one
+prompt at a time.
 
 ## 6. Start, use, stop
 
@@ -198,6 +199,20 @@ hashes: keep them on this PC or another drive you control.
 
 **Settings** page, "Change password". Any other browser that was signed in is signed out. Settings also shows
 whether Nmap, Npcap and Administrator rights are in place, which options are on, and when the last backup was made.
+
+### Family accounts
+
+**Family** page (admins only):
+
+- **Add a person**: username and a starting password (8+ characters). Leave "Admin" off for children and
+  guests. They can change their password in Settings.
+- **Reset password**: for someone who forgot theirs. They are signed out on every device.
+- **Disable / Enable**: a disabled account is signed out at once and cannot sign in. Nothing is deleted.
+- **Make admin / Remove admin**: takes effect on their next click, without signing in again.
+
+Family members see only their own home page and Settings. Network scans, devices, services, sites visited,
+This PC and the Family page are admin-only; the server refuses them for members, not just the menu. You cannot
+disable, demote or reset your own account on this page, so there is always one working admin.
 
 ## Troubleshooting
 

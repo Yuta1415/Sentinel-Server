@@ -161,7 +161,10 @@ class User(SQLModel, table=True):
     username: str = Field(max_length=50, unique=True)
     password_hash: str = Field(max_length=255)  # argon2 hash, never the password
     created_at: datetime = Field(default_factory=utcnow)
-    is_active: bool = Field(default=True)
+    is_active: bool = Field(default=True)  # False = disabled: cannot sign in
+    # Admins run scans and manage family accounts. Users from scripts/create_user.py are admins;
+    # family members added on the Family page are not.
+    is_admin: bool = Field(default=True, sa_column_kwargs={"server_default": sa.true()})
 
 
 class UserSession(SQLModel, table=True):

@@ -98,6 +98,22 @@ def revoke_session(session: Session, secret: str, token: str) -> None:
         session.commit()
 
 
+def set_password(session: Session, user: User, new_password: str) -> None:
+    """An admin resetting someone else's password: also signs out all of that user's sessions."""
+    user.password_hash = hash_password(new_password)
+    session.add(user)
+    revoke_all_sessions(session, user)
+
+
+def revoke_all_sessions(session: Session, user: User) -> None:
+    now = utcnow()
+    for row in session.exec(select(UserSession).where(UserSession.user_id == user.id,
+                                                      UserSession.revoked_at.is_(None))):
+        row.revoked_at = now
+        session.add(row)
+    session.commit()
+
+
 def change_password(session: Session, secret: str, user: User, new_password: str, keep_token: str) -> None:
     """Set a new password and sign out every other session of this user (the current one stays)."""
     user.password_hash = hash_password(new_password)

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from app.api.deps import csrf_user, current_user, get_db
+from app.api.deps import admin_user, csrf_admin, get_db
 from app.api.schemas import ServiceCreate, ServiceOut, ServiceSuggestion
 from app.database.engine import utcnow
 from app.database.models import (
@@ -44,12 +44,12 @@ def _list(db: Session) -> list[ServiceOut]:
 
 
 @router.get("", response_model=list[ServiceOut])
-def list_services(_user: User = Depends(current_user), db: Session = Depends(get_db)):
+def list_services(_user: User = Depends(admin_user), db: Session = Depends(get_db)):
     return _list(db)
 
 
 @router.post("", response_model=ServiceOut, status_code=201)
-def create_service(body: ServiceCreate, _user: User = Depends(csrf_user), db: Session = Depends(get_db)):
+def create_service(body: ServiceCreate, _user: User = Depends(csrf_admin), db: Session = Depends(get_db)):
     if body.device_id is not None and db.get(Device, body.device_id) is None:
         raise HTTPException(status_code=422, detail="Device not found.")
     duplicate = db.exec(select(Service).where(Service.device_id == body.device_id if body.device_id is not None
@@ -68,7 +68,7 @@ def create_service(body: ServiceCreate, _user: User = Depends(csrf_user), db: Se
 
 
 @router.delete("/{service_id}", status_code=204)
-def delete_service(service_id: int, _user: User = Depends(csrf_user), db: Session = Depends(get_db)):
+def delete_service(service_id: int, _user: User = Depends(csrf_admin), db: Session = Depends(get_db)):
     service = db.get(Service, service_id)
     if service is None:
         raise HTTPException(status_code=404, detail="Service not found.")
@@ -78,7 +78,7 @@ def delete_service(service_id: int, _user: User = Depends(csrf_user), db: Sessio
 
 
 @router.post("/check", response_model=list[ServiceOut])
-def check_services(request: Request, _user: User = Depends(csrf_user), db: Session = Depends(get_db)):
+def check_services(request: Request, _user: User = Depends(csrf_admin), db: Session = Depends(get_db)):
     """Check every listed service now. The only time services are contacted."""
     manager = request.app.state.scan_manager
     try:
@@ -105,7 +105,7 @@ def check_services(request: Request, _user: User = Depends(csrf_user), db: Sessi
 
 
 @router.get("/suggestions", response_model=list[ServiceSuggestion])
-def suggestions(_user: User = Depends(current_user), db: Session = Depends(get_db)):
+def suggestions(_user: User = Depends(admin_user), db: Session = Depends(get_db)):
     """Known services among the open ports of each device's latest finished port scan, minus those
     already listed. Suggestions only: nothing is added until the user confirms."""
     latest = select(func.max(PortScan.id)).where(PortScan.status == ScanStatus.done).group_by(PortScan.device_id)

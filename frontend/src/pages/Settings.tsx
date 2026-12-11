@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { api, ApiError, type SystemOut } from "../api";
 import { buttonClass, ErrorBox, formatDate, Indicator, inputClass, Loading, PageHeader, Panel } from "../components/ui";
 
-const MIN_PASSWORD = 8;
+export const MIN_PASSWORD = 8;
 
 function ChangePasswordForm() {
   const [current, setCurrent] = useState("");
@@ -133,14 +133,14 @@ function SystemStatus({ s }: { s: SystemOut }) {
   );
 }
 
-export default function SettingsPage() {
-  const system = useQuery({ queryKey: ["system"], queryFn: api.system });
+export default function SettingsPage({ isAdmin }: { isAdmin: boolean }) {
+  const system = useQuery({ queryKey: ["system"], queryFn: api.system, enabled: isAdmin });
   return (
     <>
-      <PageHeader title="Settings" description="Your password, and whether everything Sentinel needs is in place." />
+      <PageHeader title="Settings" description={isAdmin ? "Your password, and whether everything Sentinel needs is in place." : "Your password."} />
       <div className="space-y-6">
         <Panel id="account-heading" title="Change password"><ChangePasswordForm /></Panel>
-        {system.isPending ? <Loading what="system status" />
+        {!isAdmin ? null : system.isPending ? <Loading what="system status" />
           : system.isError ? <ErrorBox error={system.error instanceof ApiError ? system.error : null} onRetry={() => system.refetch()} />
           : <SystemStatus s={system.data} />}
       </div>

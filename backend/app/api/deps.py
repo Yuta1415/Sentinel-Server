@@ -35,3 +35,19 @@ def csrf_user(request: Request, user: User = Depends(current_user),
     if not hmac.compare_digest((sent or "").encode(), expected.encode()):
         raise HTTPException(status_code=403, detail="Missing or invalid CSRF token.")
     return user
+
+
+def _require_admin(user: User) -> User:
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="Only an admin can do this.")
+    return user
+
+
+def admin_user(user: User = Depends(current_user)) -> User:
+    """current_user, admins only. Network monitoring, services and settings are admin-only."""
+    return _require_admin(user)
+
+
+def csrf_admin(user: User = Depends(csrf_user)) -> User:
+    """csrf_user, admins only."""
+    return _require_admin(user)

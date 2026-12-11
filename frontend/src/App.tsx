@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import { BellIcon, ChipIcon, DevicesIcon, GlobeIcon, HistoryIcon, HomeIcon, RouterIcon, ServicesIcon, SettingsIcon } from "./components/icons";
+import { BellIcon, ChipIcon, DevicesIcon, FamilyIcon, GlobeIcon, HistoryIcon, HomeIcon, RouterIcon, ServicesIcon, SettingsIcon } from "./components/icons";
 import { buttonClass, DemoBanner, Loading } from "./components/ui";
 import Dashboard from "./pages/Dashboard";
 import DeviceDetailPage from "./pages/DeviceDetail";
 import Devices from "./pages/Devices";
 import Events from "./pages/Events";
+import Family from "./pages/Family";
 import Login from "./pages/Login";
+import MemberHome from "./pages/MemberHome";
 import Scans from "./pages/Scans";
 import Server from "./pages/Server";
 import Services from "./pages/Services";
@@ -29,15 +31,17 @@ function useRoute(): string[] {
   return parts;
 }
 
-const NAV: { href: string; page: string; label: string; icon: typeof HomeIcon; needs?: "dns_insights" }[] = [
-  { href: "#/", page: "", label: "Home", icon: HomeIcon },
+// member: shown to family members too. Everything else is admin-only (the API enforces it as well).
+const NAV: { href: string; page: string; label: string; icon: typeof HomeIcon; needs?: "dns_insights"; member?: true }[] = [
+  { href: "#/", page: "", label: "Home", icon: HomeIcon, member: true },
   { href: "#/server", page: "server", label: "This PC", icon: ChipIcon },
   { href: "#/devices", page: "devices", label: "Devices", icon: DevicesIcon },
   { href: "#/services", page: "services", label: "Services", icon: ServicesIcon },
   { href: "#/sites", page: "sites", label: "Sites visited", icon: GlobeIcon, needs: "dns_insights" },
   { href: "#/events", page: "events", label: "Activity", icon: BellIcon },
   { href: "#/scans", page: "scans", label: "Scan history", icon: HistoryIcon },
-  { href: "#/settings", page: "settings", label: "Settings", icon: SettingsIcon },
+  { href: "#/family", page: "family", label: "Family", icon: FamilyIcon },
+  { href: "#/settings", page: "settings", label: "Settings", icon: SettingsIcon, member: true },
 ];
 
 export default function App() {
@@ -77,18 +81,21 @@ export default function App() {
   if (!me.data) return <>{demo}<Login /></>;
 
   const page = route[0] ?? "";
+  const isAdmin = me.data.is_admin;
   let content;
-  if (page === "devices" && route[1]) content = <DeviceDetailPage id={Number(route[1])} />;
+  if (!isAdmin) content = page === "settings" ? <SettingsPage isAdmin={false} /> : <MemberHome name={me.data.username} />;
+  else if (page === "devices" && route[1]) content = <DeviceDetailPage id={Number(route[1])} />;
   else if (page === "devices") content = <Devices />;
   else if (page === "events") content = <Events />;
   else if (page === "scans") content = <Scans />;
   else if (page === "services") content = <Services />;
   else if (page === "server") content = <Server />;
-  else if (page === "settings") content = <SettingsPage />;
+  else if (page === "settings") content = <SettingsPage isAdmin />;
+  else if (page === "family") content = <Family myName={me.data.username} />;
   else if (page === "sites" && health.data?.dns_insights) content = <Sites />;
   else content = <Dashboard />;
 
-  const nav = NAV.filter((item) => !item.needs || health.data?.[item.needs]);
+  const nav = NAV.filter((item) => (isAdmin || item.member) && (!item.needs || health.data?.[item.needs]));
   return (
     <div className="min-h-screen lg:pl-60">
       {/* A button, not href="#main": the hash is used for page routes. */}
