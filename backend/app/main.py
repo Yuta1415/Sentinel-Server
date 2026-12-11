@@ -5,7 +5,13 @@ Start (from the repository root):
     uvicorn app.main:app --app-dir backend --no-proxy-headers --reload   (development)
 """
 
-from app.config import load_settings
+from app.config import ConfigError, load_settings
 from app.factory import create_app
 
-app = create_app(load_settings())
+try:
+    settings = load_settings()
+except ConfigError as exc:
+    # A clear one-line message instead of a long traceback.
+    raise SystemExit(f"Configuration error: {exc}") from None
+
+app = create_app(settings)
