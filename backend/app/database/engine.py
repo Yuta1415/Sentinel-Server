@@ -6,9 +6,12 @@ Every new connection gets:
 - journal_mode=WAL readers do not block the writer and the writer does not block readers.
 
 Transactions: Python's sqlite3 module starts transactions late and silently on its own, which breaks
-rollback of mixed statements. We switch that off and let SQLAlchemy emit BEGIN IMMEDIATE itself, so
-every SQLAlchemy transaction is a real SQLite transaction that takes the write lock up front.
-ponytail: BEGIN IMMEDIATE for reads too; fine for one local user, use deferred BEGIN for reads if it ever matters.
+rollback of mixed statements. We switch that off and let SQLAlchemy emit BEGIN itself, so every
+SQLAlchemy transaction is a real SQLite transaction.
+- Default: BEGIN (deferred). Reads never block other connections.
+- Read-then-write work that must not fail halfway (the scan recorder) calls use_write_lock(session)
+  first, which makes that transaction BEGIN IMMEDIATE: it takes the write lock up front and waits
+  for it (busy_timeout) instead of failing later.
 """
 
 from datetime import UTC, datetime
@@ -21,6 +24,7 @@ from sqlmodel import Session, create_engine
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_DB_PATH = REPO_ROOT / "data" / "sentinel.db"
 BUSY_TIMEOUT_MS = 5000
+IMMEDIATE_OPTION = "sqlite_begin_immediate"
 
 
 def utcnow() -> datetime:
@@ -47,11 +51,20 @@ def create_db_engine(db_path: Path | None = None) -> Engine:
         cursor.close()
 
     @event.listens_for(engine, "begin")
-    def _begin_immediate(connection):
-        connection.exec_driver_sql("BEGIN IMMEDIATE")
+    def _begin(connection):
+        immediate = connection.get_execution_options().get(IMMEDIATE_OPTION, False)
+        connection.exec_driver_sql("BEGIN IMMEDIATE" if immediate else "BEGIN")
 
     return engine
 
 
 def new_session(engine: Engine) -> Session:
     return Session(engine)
+
+
+def use_write_lock(session: Session) -> None:
+    """Make the session's next transaction BEGIN IMMEDIATE. Call before its first query: SQLAlchemy
+    would silently ignore it on a transaction that has already started, so that is refused."""
+    if session.in_transaction():
+        raise RuntimeError("use_write_lock() must be called before the session's first query.")
+    session.connection(execution_options={IMMEDIATE_OPTION: True})

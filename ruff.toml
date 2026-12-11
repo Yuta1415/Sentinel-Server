@@ -2,3 +2,7 @@
 target-version = "py312"
 line-length = 110
 src = ["backend"]  # so "app" imports are sorted as first-party
+
+[lint.flake8-bugbear]
+# FastAPI dependency markers are meant to be called in parameter defaults.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

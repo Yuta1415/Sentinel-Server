@@ -13,7 +13,7 @@ from datetime import datetime
 
 from sqlmodel import Session, select
 
-from app.database.engine import utcnow
+from app.database.engine import use_write_lock, utcnow
 from app.database.models import Device, Event, EventType, Observation, Scan, ScanStatus
 from app.scanner.models import Device as ScannedDevice
 
@@ -49,6 +49,7 @@ def record_scan_results(session: Session, scan_id: int, devices: list[ScannedDev
     transaction is rolled back and the scan is left as it was. Returns the events created."""
     now = now or utcnow()
     try:
+        use_write_lock(session)  # read-then-write: take the write lock up front
         scan = session.get(Scan, scan_id)
         if scan is None:
             raise ValueError(f"Scan {scan_id} does not exist.")

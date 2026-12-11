@@ -8,7 +8,7 @@ There is no background service and no cloud. The app only scans private IPv4 net
 
 ## Status
 
-Steps 1-3 done: environment checker, network discovery engine, database and scan recording. The API and UI are not built yet.
+Steps 1-4 done: environment checker, discovery engine, database, and the FastAPI backend with login. The web UI is not built yet.
 
 ## Requirements
 
@@ -32,6 +32,21 @@ If activation is blocked by execution policy, run this once for your user:
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
 `check_env.py` is read-only. It reports `[PASS]`, `[WARN]` and `[FAIL]` and never installs anything. Run it in an Administrator terminal to see what Nmap can do with full privileges. ARP discovery and MAC addresses usually need administrator rights.
+
+## First run
+
+```powershell
+Copy-Item .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"   # paste the output as SESSION_SECRET in .env
+alembic upgrade head
+python scripts\create_user.py                                   # there is no sign-up page
+cd backend
+python -m app                                                   # http://127.0.0.1:8000, Ctrl+C to stop
+```
+
+The app refuses to start with a missing or weak `SESSION_SECRET`, or a non-local `HOST` without `ALLOW_LAN_ACCESS=true`.
+For development with auto-reload, from the repository root:
+`uvicorn app.main:app --app-dir backend --no-proxy-headers --reload`
 
 ## Tests
 

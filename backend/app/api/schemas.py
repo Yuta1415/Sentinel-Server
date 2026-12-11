@@ -1,0 +1,108 @@
+"""Request and response bodies. Requests forbid unknown fields, so nothing extra (like Nmap
+arguments or an executable path) can ever be smuggled in."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.database.models import EventType, ScanStatus
+from app.services.device_status import DeviceStatus
+
+DEVICE_TYPES = ("unknown", "router", "computer", "laptop", "phone", "tablet", "tv", "printer",
+                "camera", "smart_home", "game_console", "server", "other")
+
+
+class StrictRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class LoginRequest(StrictRequest):
+    username: str = Field(min_length=1, max_length=50)
+    password: str = Field(min_length=1, max_length=1024)
+
+
+class LoginResponse(BaseModel):
+    username: str
+    csrf_token: str
+
+
+class ScanRequest(StrictRequest):
+    profile: Literal["quick", "standard"]
+    network: str = Field(min_length=7, max_length=18, examples=["192.168.1.0/24"])
+
+
+class DeviceUpdate(StrictRequest):
+    """Explicit allowlist of user-editable fields. Everything else is read-only."""
+
+    label: str | None = Field(default=None, max_length=100)
+    device_type: Literal[DEVICE_TYPES] | None = None
+    is_known: bool | None = None
+
+    @field_validator("label")
+    @classmethod
+    def clean_label(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if any(ord(c) < 32 or 127 <= ord(c) < 160 for c in value):
+            raise ValueError("Label must not contain control characters.")
+        return value or None
+
+
+class ScanOut(BaseModel):
+    id: int
+    subnet: str
+    profile: str
+    status: ScanStatus
+    started_at: datetime | None
+    finished_at: datetime | None
+    error: str | None
+
+
+class ObservationOut(BaseModel):
+    scan_id: int
+    ip: str
+    mac: str | None
+    hostname: str | None
+    vendor: str | None
+    observed_at: datetime
+
+
+class ScanDetail(ScanOut):
+    observations: list[ObservationOut]
+
+
+class DeviceOut(BaseModel):
+    id: int
+    mac: str | None
+    mac_randomized: bool | None
+    label: str | None
+    device_type: str | None
+    is_known: bool
+    first_seen: datetime
+    last_seen: datetime
+    status: DeviceStatus
+    ip: str | None  # From the latest observation; an IP is not an identity
+    hostname: str | None
+    vendor: str | None
+
+
+class EventOut(BaseModel):
+    id: int
+    device_id: int
+    scan_id: int
+    type: EventType
+    detail: str
+    created_at: datetime
+    acknowledged: bool
+
+
+class DeviceDetail(DeviceOut):
+    observations: list[ObservationOut]
+    events: list[EventOut]
+
+
+class NetworkOut(BaseModel):
+    network: str
+    interface: str
