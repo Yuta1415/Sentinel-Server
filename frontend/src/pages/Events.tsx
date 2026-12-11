@@ -17,7 +17,7 @@ export default function Events() {
 
   return (
     <>
-      <PageHeader title="Events">
+      <PageHeader title="Activity" description="New devices, changed addresses and returning devices, newest first.">
         <div className="flex items-center gap-2">
           <input id="only-open" type="checkbox" className="h-4 w-4" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} />
           <label htmlFor="only-open" className="text-sm">Unacknowledged only</label>
@@ -30,9 +30,9 @@ export default function Events() {
       ) : events.data.length === 0 ? (
         <Empty>{onlyOpen ? "No unacknowledged events. All caught up." : "No events yet."}</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="relative overflow-x-auto rounded-xl border border-line bg-white">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+            <thead className="bg-fog text-xs font-semibold text-slate-600">
               <tr>
                 <th scope="col" className="px-3 py-2">Type</th>
                 <th scope="col" className="px-3 py-2">Device</th>
@@ -48,7 +48,7 @@ export default function Events() {
                 return (
                   <tr key={e.id}>
                     <td className="whitespace-nowrap px-3 py-2 font-medium">{EVENT_LABELS[e.type]}</td>
-                    <td className="max-w-48 break-words px-3 py-2"><a className="text-sky-700 underline" href={`#/devices/${e.device_id}`}>{name}</a></td>
+                    <td className="max-w-48 break-words px-3 py-2"><a className="text-brand-700 underline" href={`#/devices/${e.device_id}`}>{name}</a></td>
                     <td className="whitespace-nowrap px-3 py-2 text-xs">{formatDate(e.created_at)}</td>
                     <td className="min-w-64 break-words px-3 py-2 text-slate-700">{e.detail}</td>
                     <td className="px-3 py-2">

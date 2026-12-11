@@ -74,22 +74,22 @@ export default function Devices() {
       {devices.isPending ? <Loading what="devices" /> : devices.isError ? (
         <ErrorBox error={devices.error} onRetry={() => devices.refetch()} />
       ) : devices.data.length === 0 ? (
-        <Empty>No devices yet. Run a scan from the <a className="text-sky-700 underline" href="#/">dashboard</a>.</Empty>
+        <Empty>No devices yet. Run a scan from the <a className="text-brand-700 underline" href="#/">dashboard</a>.</Empty>
       ) : rows.length === 0 ? (
         <Empty>
           No devices match "{search}".{" "}
-          <button type="button" className="text-sky-700 underline" onClick={() => setSearch("")}>Clear the search</button>
+          <button type="button" className="text-brand-700 underline" onClick={() => setSearch("")}>Clear the search</button>
         </Empty>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="relative overflow-x-auto rounded-xl border border-line bg-white">
           <table className="min-w-full text-left text-sm">
             <caption className="sr-only">Devices, sorted by {sort.key} {sort.asc ? "ascending" : "descending"}</caption>
-            <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+            <thead className="bg-fog text-xs font-semibold text-slate-600">
               <tr>
                 {COLUMNS.map((c) => (
                   <th key={c.key} scope="col" className="px-3 py-2 font-medium"
                       aria-sort={sort.key === c.key ? (sort.asc ? "ascending" : "descending") : "none"}>
-                    <button type="button" className="inline-flex items-center gap-1 uppercase" onClick={() => toggleSort(c.key)}>
+                    <button type="button" className="inline-flex items-center gap-1" onClick={() => toggleSort(c.key)}>
                       {c.label}
                       <span aria-hidden="true">{sort.key === c.key ? (sort.asc ? "▲" : "▼") : ""}</span>
                     </button>
@@ -101,19 +101,19 @@ export default function Devices() {
             <tbody className="divide-y divide-slate-100">
               {rows.map((d) => (
                 <tr key={d.id} className="hover:bg-slate-50">
-                  <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{d.ip ?? "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{d.ip ?? "-"}</td>
                   <td className="px-3 py-2"><MacCell mac={d.mac} randomized={d.mac_randomized} /></td>
-                  <td className="max-w-48 break-words px-3 py-2">{d.hostname ?? "—"}</td>
-                  <td className="max-w-40 break-words px-3 py-2">{d.vendor ?? "—"}</td>
+                  <td className="max-w-48 break-words px-3 py-2">{d.hostname ?? "-"}</td>
+                  <td className="max-w-40 break-words px-3 py-2">{d.vendor ?? "-"}</td>
                   <td className="max-w-48 break-words px-3 py-2">
-                    {d.label ?? <span className="text-slate-400">—</span>}
+                    {d.label ?? <span className="text-slate-400">-</span>}
                     {d.is_known && <span className="ml-1 rounded bg-emerald-50 px-1 text-xs text-emerald-800">Known</span>}
                   </td>
                   <td className="px-3 py-2"><DeviceStatusBadge status={d.status} /></td>
                   <td className="whitespace-nowrap px-3 py-2 text-xs">{formatDate(d.first_seen)}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-xs">{formatDate(d.last_seen)}</td>
                   <td className="px-3 py-2">
-                    <a href={`#/devices/${d.id}`} className="text-sky-700 underline">
+                    <a href={`#/devices/${d.id}`} className="text-brand-700 underline">
                       Details<span className="sr-only"> for {d.label || d.hostname || d.mac || d.ip}</span>
                     </a>
                   </td>

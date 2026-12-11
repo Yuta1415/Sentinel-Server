@@ -22,6 +22,11 @@ class LoginRequest(StrictRequest):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class ChangePasswordRequest(StrictRequest):
+    current_password: str = Field(min_length=1, max_length=1024)
+    new_password: str = Field(min_length=1, max_length=1024)
+
+
 class LoginResponse(BaseModel):
     username: str
     csrf_token: str

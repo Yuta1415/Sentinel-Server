@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
+import { BellIcon, ChipIcon, DevicesIcon, GlobeIcon, HistoryIcon, HomeIcon, RouterIcon, ServicesIcon, SettingsIcon } from "./components/icons";
 import { buttonClass, DemoBanner, Loading } from "./components/ui";
 import Dashboard from "./pages/Dashboard";
 import DeviceDetailPage from "./pages/DeviceDetail";
@@ -8,7 +9,9 @@ import Devices from "./pages/Devices";
 import Events from "./pages/Events";
 import Login from "./pages/Login";
 import Scans from "./pages/Scans";
+import Server from "./pages/Server";
 import Services from "./pages/Services";
+import SettingsPage from "./pages/Settings";
 import Sites from "./pages/Sites";
 
 // Hash routes (#/devices/12): no router dependency, and FastAPI only ever needs to serve index.html.
@@ -26,13 +29,15 @@ function useRoute(): string[] {
   return parts;
 }
 
-const NAV: { href: string; page: string; label: string; needs?: "dns_insights" }[] = [
-  { href: "#/", page: "", label: "Dashboard" },
-  { href: "#/devices", page: "devices", label: "Devices" },
-  { href: "#/services", page: "services", label: "Services" },
-  { href: "#/sites", page: "sites", label: "Sites visited", needs: "dns_insights" },
-  { href: "#/events", page: "events", label: "Events" },
-  { href: "#/scans", page: "scans", label: "Scan history" },
+const NAV: { href: string; page: string; label: string; icon: typeof HomeIcon; needs?: "dns_insights" }[] = [
+  { href: "#/", page: "", label: "Home", icon: HomeIcon },
+  { href: "#/server", page: "server", label: "This PC", icon: ChipIcon },
+  { href: "#/devices", page: "devices", label: "Devices", icon: DevicesIcon },
+  { href: "#/services", page: "services", label: "Services", icon: ServicesIcon },
+  { href: "#/sites", page: "sites", label: "Sites visited", icon: GlobeIcon, needs: "dns_insights" },
+  { href: "#/events", page: "events", label: "Activity", icon: BellIcon },
+  { href: "#/scans", page: "scans", label: "Scan history", icon: HistoryIcon },
+  { href: "#/settings", page: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
 export default function App() {
@@ -78,44 +83,55 @@ export default function App() {
   else if (page === "events") content = <Events />;
   else if (page === "scans") content = <Scans />;
   else if (page === "services") content = <Services />;
+  else if (page === "server") content = <Server />;
+  else if (page === "settings") content = <SettingsPage />;
   else if (page === "sites" && health.data?.dns_insights) content = <Sites />;
   else content = <Dashboard />;
 
+  const nav = NAV.filter((item) => !item.needs || health.data?.[item.needs]);
   return (
-    <div className="min-h-screen">
-      {demo}
+    <div className="min-h-screen lg:pl-60">
       {/* A button, not href="#main": the hash is used for page routes. */}
       <button type="button" onClick={() => document.getElementById("main")?.focus()}
-              className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded focus:bg-white focus:px-3 focus:py-2">
+              className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
         Skip to content
       </button>
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <span className="font-semibold text-sky-800">Home Network Sentinel</span>
-          <nav aria-label="Main" className="order-3 w-full sm:order-none sm:w-auto">
-            <ul className="flex flex-wrap gap-1">
-              {NAV.filter((item) => !item.needs || health.data?.[item.needs]).map((item) => {
-                const current = item.page === page;
-                return (
-                  <li key={item.href}>
-                    <a href={item.href} aria-current={current ? "page" : undefined}
-                       className={`block rounded-md px-3 py-2 text-sm font-medium ${current ? "bg-sky-100 text-sky-900" : "text-slate-700 hover:bg-slate-100"}`}>
-                      {item.label}
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-          <div className="ml-auto flex items-center gap-3">
-            <span className="hidden text-sm text-slate-600 sm:inline">Signed in as <strong>{me.data.username}</strong></span>
-            <button type="button" className={buttonClass.small} onClick={() => logout.mutate()} disabled={logout.isPending}>
-              {logout.isPending ? "Logging out…" : "Log out"}
-            </button>
-          </div>
+      <header className="bg-night text-slate-200 lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-60 lg:flex-col">
+        <div className="flex items-center gap-3 px-4 py-3 lg:px-5 lg:py-6">
+          <span className="grid size-9 place-items-center rounded-lg bg-brand-600 text-white"><RouterIcon /></span>
+          <span className="font-display text-base font-semibold leading-tight text-white">Home Network<br className="hidden lg:block" /> Sentinel</span>
+          <button type="button" className="ml-auto rounded-md px-3 py-2 text-sm text-slate-300 hover:bg-night-soft hover:text-white lg:hidden"
+                  onClick={() => logout.mutate()} disabled={logout.isPending}>
+            {logout.isPending ? "Logging out…" : "Log out"}
+          </button>
+        </div>
+        <nav aria-label="Main" className="overflow-x-auto px-2 pb-2 lg:flex-1 lg:px-3">
+          <ul className="flex gap-1 lg:flex-col">
+            {nav.map((item) => {
+              const current = item.page === page;
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <a href={item.href} aria-current={current ? "page" : undefined}
+                     className={`flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${current ? "bg-brand-600 text-white" : "text-slate-300 hover:bg-night-soft hover:text-white"}`}>
+                    <Icon className="size-5 shrink-0" />
+                    {item.label}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="hidden border-t border-night-soft px-5 py-4 lg:block">
+          <p className="truncate text-sm text-slate-400">Signed in as <span className="font-medium text-slate-100">{me.data.username}</span></p>
+          <button type="button" className="mt-2 rounded-md text-sm font-medium text-brand-200 underline-offset-2 hover:underline"
+                  onClick={() => logout.mutate()} disabled={logout.isPending}>
+            {logout.isPending ? "Logging out…" : "Log out"}
+          </button>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-6 outline-none">
+      {demo}
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 outline-none sm:px-6 lg:px-10">
         {content}
       </main>
     </div>

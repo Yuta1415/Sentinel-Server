@@ -31,6 +31,10 @@ press **Scan Network**, and stops when you stop it or the PC sleeps or shuts dow
 - **Data retention**: a manual script deletes observations and port scan results older than 90 days.
 - **Home services**: list your own services (media server, file share, printer, router page) by device and
   check on demand whether they answer. Suggestions come from port discovery results.
+- **This PC**: live processor, memory, drive and network adapter readings of the Windows host, and how long
+  the PC and Sentinel have been running. Read only while the page is open; nothing is stored.
+- **Settings**: change your password, see whether Nmap, Npcap and Administrator rights are in place (the usual
+  reason for missing MAC addresses), and when the last backup was made. Backups: `python scripts\backup_db.py`.
 - **Optional sites visited** (`ADGUARD_URL`): which site names each device looked up most, read from the
   query log of your own AdGuard Home DNS server. Names only; nothing is stored. See
   [docs/sites-visited.md](docs/sites-visited.md).

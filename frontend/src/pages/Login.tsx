@@ -1,3 +1,4 @@
+import { RouterIcon } from "../components/icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { api, ApiError } from "../api";
@@ -30,9 +31,12 @@ export default function Login() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm">
-        <h1 className="mb-1 text-center text-2xl font-semibold text-sky-800">Home Network Sentinel</h1>
-        <p className="mb-6 text-center text-sm text-slate-600">Sign in to continue</p>
-        <form onSubmit={submit} noValidate className="space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <span className="mb-3 grid size-12 place-items-center rounded-xl bg-night text-brand-200"><RouterIcon className="size-7" /></span>
+          <h1 className="text-2xl font-semibold text-ink">Home Network Sentinel</h1>
+          <p className="mt-1 text-sm text-slate-600">Sign in to see who is home on your network.</p>
+        </div>
+        <form onSubmit={submit} noValidate className="space-y-4 rounded-xl border border-line bg-white p-6">
           {login.isError && (
             <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
               {error ? error.message : "Login failed."}

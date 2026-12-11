@@ -6,16 +6,16 @@ export default function Scans() {
 
   return (
     <>
-      <PageHeader title="Scan history" />
+      <PageHeader title="Scan history" description="Every scan you started, newest first." />
       {scans.running && <p aria-live="polite" className="mb-4 text-sm text-amber-800">A scan is running. Status updates every 2 seconds.</p>}
       {scans.isPending ? <Loading what="scan history" /> : scans.isError ? (
         <ErrorBox error={scans.error} onRetry={() => scans.refetch()} />
       ) : scans.data.length === 0 ? (
-        <Empty>No scans yet. Start one from the <a className="text-sky-700 underline" href="#/">dashboard</a>.</Empty>
+        <Empty>No scans yet. Start one from the <a className="text-brand-700 underline" href="#/">dashboard</a>.</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+        <div className="relative overflow-x-auto rounded-xl border border-line bg-white">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-600">
+            <thead className="bg-fog text-xs font-semibold text-slate-600">
               <tr>
                 <th scope="col" className="px-3 py-2">Scan</th>
                 <th scope="col" className="px-3 py-2">Subnet</th>

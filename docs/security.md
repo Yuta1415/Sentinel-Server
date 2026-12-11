@@ -64,6 +64,22 @@ Off unless `ENABLE_PORT_DISCOVERY=true`; while off, its API routes answer 404 an
   names, and everything is shown as plain text.
 - No traffic capture or interception: devices that do not use AdGuard Home for DNS simply do not appear.
 
+## Password change, system status, backups
+
+- Changing the password needs the current password and a CSRF token, shares the login rate limit (5 tries a
+  minute), and signs out every other session of that user.
+- `GET /api/system` is read-only and starts no process: it checks file locations, the Administrator flag, and
+  counts from the database.
+- Backups (`data\backups\`) hold the same data as the database, including password hashes; they are ignored by
+  git. A restore refuses while the PID file shows Sentinel running, verifies the file (`integrity_check` and the
+  expected tables), asks for confirmation, and saves the current database first.
+
+## This PC readings
+
+- `GET /api/system/resources` requires login and only reads: psutil counters, the CPU name from the registry,
+  hostname and OS version. It starts no process and accepts no input.
+- Nothing is written to the database or logs. Adapter and CPU names are shown as plain text.
+
 ## Process execution
 
 - Nmap is started with `subprocess` and an **argument list**, never `shell=True`.
@@ -78,7 +94,7 @@ Off unless `ENABLE_PORT_DISCOVERY=true`; while off, its API routes answer 404 an
 ## Authentication
 
 - No sign-up page. Users are created on the PC with `scripts\create_user.py`.
-- Passwords: at least 12 characters, hashed with **Argon2** (argon2-cffi). Unknown usernames take the same time
+- Passwords: at least 8 characters (longer is stronger), hashed with **Argon2** (argon2-cffi). Unknown usernames take the same time
   as wrong passwords.
 - Login attempts are rate-limited per client address (5 per minute).
 - Sessions are **server-managed**: a random 256-bit token in an **HttpOnly, SameSite=Lax** cookie (Secure when

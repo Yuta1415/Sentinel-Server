@@ -72,13 +72,24 @@ Write-Ok "Port $($settings.port) is free"
 # 5. Database migrations (demo mode migrates its own separate database when the server starts)
 if (-not $settings.mock_mode) {
     Push-Location -LiteralPath $RepoRoot
+    # Alembic writes its normal progress lines to stderr, which Windows PowerShell 5.1 shows in red as if they
+    # were errors. Capture everything and show it only when the migration really fails.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     try {
-        & $VenvPython -m alembic upgrade head
+        $migrationOutput = & $VenvPython -m alembic upgrade head 2>&1 | ForEach-Object { "$_" }
         $migrated = ($LASTEXITCODE -eq 0)
     } finally {
+        $ErrorActionPreference = $previousPreference
         Pop-Location
     }
-    if (-not $migrated) { Write-Fail "Database migration failed (see the messages above)."; exit 1 }
+    if (-not $migrated) {
+        $migrationOutput | ForEach-Object { Write-Host "       $_" }
+        Write-Fail "Database migration failed (see the messages above)."
+        exit 1
+    }
+    $applied = @($migrationOutput | Where-Object { $_ -match "Running upgrade" })
+    foreach ($line in $applied) { Write-Info ($line -replace ".*Running upgrade ", "Database upgrade ") }
     Write-Ok "Database is up to date"
 }
 

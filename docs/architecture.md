@@ -61,6 +61,10 @@ database. At the next start, scans left "running" by a crash are marked failed.
 
 Identity, statuses and events in detail: [devices-and-scans.md](devices-and-scans.md).
 
+**This PC** (`GET /api/system/resources`): `services/server_metrics.py` reads processor, memory, drives and network
+adapters with psutil on each request (the page polls every 3 seconds while open). Network rates are the
+difference to the previous read; CPU readings less than a second apart reuse the last value. Nothing is stored.
+
 **Optional sites visited** (`ADGUARD_URL`): `GET /api/dns-insights` reads AdGuard Home's query log over its
 API, groups lookups by client IP and site name, and matches client IPs to devices by their latest observed IP.
 Nothing is written to the database. Details: [sites-visited.md](sites-visited.md).

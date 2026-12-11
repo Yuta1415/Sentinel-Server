@@ -1,10 +1,54 @@
 @import "tailwindcss";
 
+/* Design tokens. "Router front panel": calm fog background, a night sidebar, deep teal for actions,
+   and indicator-light colors for device status. Windows 11's own typeface, no web fonts (local-only app). */
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --color-ink: #172331;
+  --color-fog: #eef2f5;
+  --color-line: #d9e0e7;
+  --color-night: #16212e;
+  --color-night-soft: #223142;
+
+  --color-brand-50: #eef8fa;
+  --color-brand-100: #d3eef3;
+  --color-brand-200: #a8dce6;
+  --color-brand-300: #72c2d2;
+  --color-brand-400: #3fa3b8;
+  --color-brand-500: #1e879d;
+  --color-brand-600: #12778b;
+  --color-brand-700: #0e6274;
+  --color-brand-800: #0d4f5e;
+  --color-brand-900: #0c3f4b;
+
+  --color-led-on: #16a34a;
+  --color-led-mid: #d97706;
+  --color-led-off: #a3b1bf;
+  --color-led-down: #dc2626;
+}
+
+html { background: var(--color-fog); color: var(--color-ink); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); }
+
 /* Visible keyboard focus everywhere. */
 :focus-visible {
-  outline: 2px solid var(--color-sky-600);
+  outline: 2px solid var(--color-brand-500);
   outline-offset: 2px;
 }
+
+/* Indicator light: a lit LED has a soft glow; an unlit one is a flat grey dot. */
+.led { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 9999px; flex: none; }
+.led-on { background: var(--color-led-on); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-led-on) 22%, transparent); }
+.led-mid { background: var(--color-led-mid); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-led-mid) 20%, transparent); }
+.led-down { background: var(--color-led-down); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-led-down) 18%, transparent); }
+.led-off { background: var(--color-led-off); }
+
+/* The one moving thing: the light of a running scan pulses. */
+@keyframes led-pulse { 50% { opacity: 0.35; } }
+.led-pulse { animation: led-pulse 1.2s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

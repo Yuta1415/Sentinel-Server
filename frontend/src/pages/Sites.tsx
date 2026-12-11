@@ -5,11 +5,11 @@ import { buttonClass, deviceName, Empty, ErrorBox, formatDate, Loading, PageHead
 function ClientCard({ client, name }: { client: DnsClientOut; name: string }) {
   const max = client.sites[0]?.count ?? 1;
   return (
-    <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-label={`Sites looked up by ${name}`}>
+    <section className="min-w-0 rounded-xl border border-line bg-white p-5" aria-label={`Sites looked up by ${name}`}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="break-words text-lg font-semibold">
           {client.device_id !== null
-            ? <a className="text-sky-700 underline" href={`#/devices/${client.device_id}`}>{name}</a> : name}
+            ? <a className="text-brand-700 underline" href={`#/devices/${client.device_id}`}>{name}</a> : name}
         </h2>
         <span className="text-xs text-slate-500"><span className="font-mono">{client.client_ip}</span> · {client.queries} lookups</span>
       </div>
@@ -21,7 +21,7 @@ function ClientCard({ client, name }: { client: DnsClientOut; name: string }) {
               <span className="shrink-0 text-xs text-slate-600" title={s.last_seen ? `Last: ${formatDate(s.last_seen)}` : undefined}>{s.count}</span>
             </div>
             <div className="mt-0.5 h-1.5 rounded bg-slate-100" aria-hidden="true">
-              <div className="h-1.5 rounded bg-sky-500" style={{ width: `${Math.max(4, (s.count / max) * 100)}%` }} />
+              <div className="h-1.5 rounded bg-brand-500" style={{ width: `${Math.max(4, (s.count / max) * 100)}%` }} />
             </div>
           </li>
         ))}
