@@ -123,6 +123,13 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
   );
 }
 
+/** Up / Down / Not checked for a home service. */
+export function ServiceStatusBadge({ up }: { up: boolean | null }) {
+  const [text, color] = up === null ? ["Not checked", "bg-slate-200 text-slate-700"]
+    : up ? ["Up", "bg-emerald-100 text-emerald-800"] : ["Down", "bg-red-100 text-red-800"];
+  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${color}`}>{text}</span>;
+}
+
 export function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">

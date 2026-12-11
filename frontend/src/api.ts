@@ -94,6 +94,15 @@ export interface PortScanOut {
   finished_at: string | null; error: string | null; open_ports: OpenPortOut[];
 }
 
+export type ServiceKind = "http" | "https" | "tcp";
+export interface ServiceOut {
+  id: number; name: string; device_id: number | null; kind: ServiceKind; port: number; path: string;
+  address: string | null; url: string | null; last_checked_at: string | null; last_up: boolean | null;
+  last_detail: string | null; last_response_ms: number | null;
+}
+export interface ServiceCreate { name: string; device_id: number | null; kind: ServiceKind; port: number; path: string }
+export interface ServiceSuggestion { device_id: number; port: number; kind: ServiceKind; name: string }
+
 export const api = {
   health: () => request<Health>("GET", "/api/health"),
   login: (username: string, password: string) =>
@@ -114,6 +123,11 @@ export const api = {
   acknowledgeEvent: (id: number) => request<EventOut>("POST", `/api/events/${id}/acknowledge`),
   setPortScanPermission: (id: number, allowed: boolean, confirmOwner: boolean) =>
     request<DeviceDetail>("POST", `/api/devices/${id}/port-scan-permission`, { allowed, confirm_owner: confirmOwner }),
+  services: () => request<ServiceOut[]>("GET", "/api/services"),
+  addService: (body: ServiceCreate) => request<ServiceOut>("POST", "/api/services", body),
+  deleteService: (id: number) => request<void>("DELETE", `/api/services/${id}`),
+  checkServices: () => request<ServiceOut[]>("POST", "/api/services/check"),
+  serviceSuggestions: () => request<ServiceSuggestion[]>("GET", "/api/services/suggestions"),
   portScans: (id: number) => request<PortScanOut[]>("GET", `/api/devices/${id}/port-scans`),
   startPortScan: (id: number) => request<PortScanOut>("POST", `/api/devices/${id}/port-scans`),
 };

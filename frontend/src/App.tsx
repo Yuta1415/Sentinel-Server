@@ -8,6 +8,7 @@ import Devices from "./pages/Devices";
 import Events from "./pages/Events";
 import Login from "./pages/Login";
 import Scans from "./pages/Scans";
+import Services from "./pages/Services";
 
 // Hash routes (#/devices/12): no router dependency, and FastAPI only ever needs to serve index.html.
 function useRoute(): string[] {
@@ -27,6 +28,7 @@ function useRoute(): string[] {
 const NAV = [
   { href: "#/", page: "", label: "Dashboard" },
   { href: "#/devices", page: "devices", label: "Devices" },
+  { href: "#/services", page: "services", label: "Services" },
   { href: "#/events", page: "events", label: "Events" },
   { href: "#/scans", page: "scans", label: "Scan history" },
 ];
@@ -73,6 +75,7 @@ export default function App() {
   else if (page === "devices") content = <Devices />;
   else if (page === "events") content = <Events />;
   else if (page === "scans") content = <Scans />;
+  else if (page === "services") content = <Services />;
   else content = <Dashboard />;
 
   return (

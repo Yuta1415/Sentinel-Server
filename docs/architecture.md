@@ -80,6 +80,7 @@ SQLite file `data/sentinel.db` (demo mode: `data/sentinel-demo.db`), WAL journal
 | `events` | new_device, ip_changed, hostname_changed, device_returned; acknowledged flag. Unique per device, scan and type. |
 | `port_scans` | Optional port discovery runs: device, scanned IP, status, start/end time, safe error text. |
 | `open_ports` | Open TCP ports per port scan, with Nmap's port-table service name. |
+| `services` | Home services: name, device (NULL = this PC), check type (http, https, tcp), port, path, last check result. |
 | `users` | Username and Argon2 password hash. |
 | `sessions` | HMAC of the session token, user, expiry, revocation time. |
 

@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import auth, devices, port_scans, scans
+from app.api import auth, devices, port_scans, scans, services
 from app.config import REPO_ROOT, ConfigError, Settings
 from app.database.engine import DEFAULT_DB_PATH, DEMO_DB_PATH, create_db_engine, migrate_to_head
 from app.services.auth import LoginRateLimiter
@@ -134,6 +134,7 @@ def create_app(settings: Settings, db_path: Path | None = None, log_file: Path |
     app.include_router(scans.router)
     app.include_router(devices.router)
     app.include_router(port_scans.router)
+    app.include_router(services.router)
     # Registered after every API route, so the frontend fallback can never shadow one.
     if frontend_dist is not None and (frontend_dist / "index.html").is_file():
         serve_frontend(app, frontend_dist)
