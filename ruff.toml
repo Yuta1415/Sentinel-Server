@@ -1,3 +1,4 @@
 # Project ruff config, so local runs and CI ignore any global/parent config.
 target-version = "py312"
 line-length = 110
+src = ["backend"]  # so "app" imports are sorted as first-party

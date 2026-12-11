@@ -1,0 +1,83 @@
+"""Run one Nmap host-discovery scan and return the devices found.
+
+Safety rules enforced here:
+- The network is validated again, even if the caller already did.
+- Arguments come only from a fixed profile, as a list (never a shell string, shell=False).
+- Nmap runs from its standard install folder, not whatever "nmap" is on PATH.
+- On timeout, subprocess.run kills the Nmap process and waits for it to exit.
+- Raw Nmap stderr is only logged on the server, never put in error messages for the frontend.
+"""
+
+import logging
+import os
+import subprocess
+from pathlib import Path
+
+from app.scanner.models import Device
+from app.scanner.parser import NmapXMLError, parse_nmap_xml
+from app.scanner.profiles import get_profile
+from app.scanner.subnet import validate_network
+
+logger = logging.getLogger(__name__)
+
+MIN_TIMEOUT_SECONDS = 10
+MAX_TIMEOUT_SECONDS = 600
+
+
+class ScanError(Exception):
+    """A scan failed. The message is safe to show to the user."""
+
+
+def find_nmap() -> str | None:
+    """Return the path of nmap.exe in its standard install folder, or None.
+
+    ponytail: standard folders only; add a configured path if Nmap is ever installed elsewhere.
+    """
+    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
+        if base:
+            candidate = Path(base) / "Nmap" / "nmap.exe"
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
+def build_command(nmap_path: str, network, profile_name: str) -> list[str]:
+    """The exact argument list passed to Nmap. "-oX -" writes XML to stdout."""
+    return [nmap_path, *get_profile(profile_name).nmap_args, "-oX", "-", str(validate_network(network))]
+
+
+def run_discovery(network, timeout_seconds: int, profile_name: str = "quick") -> list[Device]:
+    """Scan one validated private network (max /24) for live hosts. No port scanning."""
+    network = validate_network(network)  # Raises InvalidNetworkError; checked again on purpose.
+    if (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int)
+            or not MIN_TIMEOUT_SECONDS <= timeout_seconds <= MAX_TIMEOUT_SECONDS):
+        raise ValueError(
+            f"Timeout must be {MIN_TIMEOUT_SECONDS} to {MAX_TIMEOUT_SECONDS} seconds.")
+
+    nmap_path = find_nmap()
+    if nmap_path is None:
+        raise ScanError("Nmap is not installed. Run scripts\\check_env.py for help.")
+    command = build_command(nmap_path, network, profile_name)
+
+    try:
+        result = subprocess.run(
+            command, shell=False, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=timeout_seconds, check=False,
+        )
+    except subprocess.TimeoutExpired:
+        # subprocess.run has already killed Nmap and collected its output at this point.
+        logger.warning("Nmap scan of %s timed out after %s seconds", network, timeout_seconds)
+        raise ScanError(f"The scan did not finish within {timeout_seconds} seconds and was stopped.") from None
+    except OSError as exc:
+        logger.warning("Nmap could not be started: %s", exc)
+        raise ScanError("Nmap could not be started.") from None
+
+    if result.returncode != 0:
+        logger.warning("Nmap exited with code %s: %s", result.returncode, (result.stderr or "").strip()[:500])
+        raise ScanError("Nmap reported an error. See the server log for details.")
+
+    try:
+        return parse_nmap_xml(result.stdout)
+    except NmapXMLError as exc:
+        logger.warning("Could not parse Nmap output: %s", exc)
+        raise ScanError("Nmap output could not be read.") from None
