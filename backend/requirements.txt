@@ -1,6 +1,6 @@
 # Pinned versions resolved by pip for Windows CPython 3.12 (win_amd64) on 2026-12-11.
 # Runtime
-fastapi==0.167.0
+fastapi==0.168.4
 uvicorn==0.56.0
 pydantic==2.14.4
 sqlmodel==0.0.50
