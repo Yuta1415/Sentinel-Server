@@ -3,7 +3,7 @@
 fastapi==0.167.0
 uvicorn==0.56.0
 pydantic==2.14.4
-sqlmodel==0.0.50
+sqlmodel==0.0.51
 alembic==1.20.1
 defusedxml==0.7.1
 argon2-cffi==25.1.0
